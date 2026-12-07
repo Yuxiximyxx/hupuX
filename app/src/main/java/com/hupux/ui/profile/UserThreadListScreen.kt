@@ -1,22 +1,15 @@
 package com.hupux.ui.profile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,9 +20,14 @@ import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.model.UserThread
-import com.hupux.ui.home.PillButton
 import com.hupux.ui.components.HupuTopBar
 import com.hupux.ui.theme.*
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -68,6 +66,7 @@ fun UserThreadListBody(
 ) {
     val state by vm.state.collectAsState()
     val listState = rememberLazyListState()
+    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
 
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -82,20 +81,32 @@ fun UserThreadListBody(
         when {
             state.isLoading && state.items.isEmpty() ->
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator(color = HupuRed)
+                    CircularProgressIndicator()
                 }
             state.error != null && state.items.isEmpty() ->
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.error!!, color = HupuRed)
                         Spacer(Modifier.height(12.dp))
-                        PillButton("重试", onClick = vm::refresh)
+                        Button(
+                            onClick = vm::refresh,
+                            modifier = Modifier.height(48.dp),
+                            cornerRadius = 24.dp,
+                            colors = ButtonDefaults.buttonColors(
+                                color = AccentColor,
+                                contentColor = MiuixTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Text("重试", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.onPrimary)
+                        }
                     }
                 }
             else -> LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 12.dp + contentTopPadding, bottom = 16.dp)
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(top = 12.dp + contentTopPadding, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(state.items, key = { it.tid }) { thread ->
                     ThreadCard(thread, onClick = { onPostClick(thread.tid.toString()) })
@@ -103,7 +114,7 @@ fun UserThreadListBody(
                 if (state.isLoading) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(24.dp), color = HupuRed)
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), size = 24.dp)
                         }
                     }
                 }
@@ -121,61 +132,55 @@ fun UserThreadListBody(
 
 @Composable
 private fun ThreadCard(thread: UserThread, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 5.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = CardBg,
-        shadowElevation = 4.dp
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        onClick = onClick
     ) {
-        Column(Modifier.padding(14.dp)) {
-            // 专区标签行
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (thread.topicLogo.isNotEmpty()) {
-                    AsyncImage(
-                        model = thread.topicLogo,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(16.dp).clip(CircleShape)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                }
-                Text(
-                    thread.topicName.ifEmpty { thread.forumName },
-                    fontSize = 11.sp, color = TextTertiary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+        // 专区标签行
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (thread.topicLogo.isNotEmpty()) {
+                AsyncImage(
+                    model = thread.topicLogo,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(16.dp).clip(CircleShape)
                 )
-                Text(thread.createTime.toDateStr(), fontSize = 11.sp, color = TextTertiary)
+                Spacer(Modifier.width(4.dp))
             }
-            Spacer(Modifier.height(6.dp))
             Text(
-                thread.title,
-                fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                color = TextPrimary, lineHeight = 22.sp,
+                thread.topicName.ifEmpty { thread.forumName },
+                fontSize = 11.sp, color = TextTertiary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(thread.createTime.toDateStr(), fontSize = 11.sp, color = TextTertiary)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            thread.title,
+            fontSize = 15.sp, fontWeight = FontWeight.Medium,
+            color = TextPrimary, lineHeight = 22.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis
+        )
+        if (thread.summary.isNotEmpty() && thread.summary != thread.title) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                thread.summary,
+                fontSize = 13.sp, color = TextSecondary, lineHeight = 20.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
-            if (thread.summary.isNotEmpty() && thread.summary != thread.title) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    thread.summary,
-                    fontSize = 13.sp, color = TextSecondary, lineHeight = 20.sp,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("💬 ${thread.replies}", fontSize = 12.sp, color = TextTertiary)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("💬 ${thread.replies}", fontSize = 12.sp, color = TextTertiary)
+            Spacer(Modifier.width(12.dp))
+            if (thread.lights > 0) {
+                Text("🔥 ${thread.lights}", fontSize = 12.sp, color = TextTertiary)
                 Spacer(Modifier.width(12.dp))
-                if (thread.lights > 0) {
-                    Text("🔥 ${thread.lights}", fontSize = 12.sp, color = TextTertiary)
-                    Spacer(Modifier.width(12.dp))
-                }
-                if (thread.recommendNum > 0) {
-                    Text("👍 ${thread.recommendNum}", fontSize = 12.sp, color = TextTertiary)
-                }
+            }
+            if (thread.recommendNum > 0) {
+                Text("👍 ${thread.recommendNum}", fontSize = 12.sp, color = TextTertiary)
             }
         }
     }

@@ -2,22 +2,16 @@ package com.hupux.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -28,8 +22,17 @@ import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.model.MessageItem
-import com.hupux.ui.home.PillButton
+import com.hupux.ui.components.GlassIconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.hupux.ui.theme.*
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val TABS = listOf(
     1 to "提到我的",
@@ -50,15 +53,18 @@ fun MessageScreen(
         topBar = { barModifier ->
         Column(barModifier.statusBarsPadding()) {
             Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = TextPrimary)
-                }
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    onClick = onBack
+                )
+                Spacer(Modifier.width(12.dp))
                 Text("消息", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
             }
-            // Tab row：下划线式，与首页保持一致
+            // Tab row：下划线式，与首页保持一致；选中态走主题强调色
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.Start
@@ -76,7 +82,7 @@ fun MessageScreen(
                             label,
                             fontSize   = 15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color      = if (selected) HupuRed else TextSecondary
+                            color      = if (selected) AccentColor else TextSecondary
                         )
                         Spacer(Modifier.height(5.dp))
                         Box(
@@ -84,7 +90,7 @@ fun MessageScreen(
                                 .width(20.dp)
                                 .height(3.dp)
                                 .background(
-                                    if (selected) HupuRed else Color.Transparent,
+                                    if (selected) AccentColor else Color.Transparent,
                                     RoundedCornerShape(2.dp)
                                 )
                         )
@@ -116,6 +122,7 @@ private fun MessageTabContent(
     contentTopPadding: Dp = 0.dp
 ) {
     val listState = rememberLazyListState()
+    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
 
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -129,14 +136,25 @@ private fun MessageTabContent(
     when {
         tab.isLoading && tab.items.isEmpty() ->
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                CircularProgressIndicator(color = HupuRed)
+                CircularProgressIndicator()
             }
         tab.error != null && tab.items.isEmpty() ->
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(tab.error, color = HupuRed, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
-                    PillButton("重试", onClick = onRetry)
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.height(48.dp),
+                        cornerRadius = 24.dp,
+                        colors = ButtonDefaults.buttonColors(
+                            color = AccentColor,
+                            contentColor = MiuixTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Text("重试", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onPrimary)
+                    }
                 }
             }
         tab.items.isEmpty() && !tab.isLoading ->
@@ -145,7 +163,9 @@ private fun MessageTabContent(
             }
         else -> LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = 12.dp + contentTopPadding, bottom = 16.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 12.dp + contentTopPadding, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(tab.items, key = { "${it.tid}_${it.pid}_${it.updateTime}" }) { item ->
                 MessageCard(item, onClick = { onPostClick(item.tid.toString()) })
@@ -153,7 +173,7 @@ private fun MessageTabContent(
             if (tab.isLoading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(24.dp), color = HupuRed)
+                        CircularProgressIndicator(Modifier.size(24.dp), size = 24.dp)
                     }
                 }
             }
@@ -170,62 +190,56 @@ private fun MessageTabContent(
 
 @Composable
 private fun MessageCard(item: MessageItem, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 5.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = CardBg,
-        shadowElevation = 4.dp
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        onClick = onClick
     ) {
-        Column(Modifier.padding(14.dp)) {
-            // 来源帖子标题
-            if (item.threadTitle.isNotEmpty()) {
-                Text(
-                    item.threadTitle,
-                    fontSize = 12.sp, color = TextTertiary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-            // 用户 + 内容
-            Row(verticalAlignment = Alignment.Top) {
-                AsyncImage(
-                    model = item.headerUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(34.dp).clip(CircleShape).background(BgGray)
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.username, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary)
-                        Spacer(Modifier.weight(1f))
-                        Text(item.publishTime, fontSize = 11.sp, color = TextTertiary)
-                    }
+        // 来源帖子标题
+        if (item.threadTitle.isNotEmpty()) {
+            Text(
+                item.threadTitle,
+                fontSize = 12.sp, color = TextTertiary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        // 用户 + 内容
+        Row(verticalAlignment = Alignment.Top) {
+            AsyncImage(
+                model = item.headerUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(BgGray)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.username, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary)
+                    Spacer(Modifier.weight(1f))
+                    Text(item.publishTime, fontSize = 11.sp, color = TextTertiary)
+                }
+                Spacer(Modifier.height(4.dp))
+                if (item.postContent.isNotEmpty()) {
+                    Text(item.postContent, fontSize = 14.sp, lineHeight = 20.sp,
+                        color = TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                if (item.lightNum > 0) {
                     Spacer(Modifier.height(4.dp))
-                    if (item.postContent.isNotEmpty()) {
-                        Text(item.postContent, fontSize = 14.sp, lineHeight = 20.sp,
-                            color = TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (item.lightNum > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        Text("🔥 ${item.lightNum} 人亮了", fontSize = 12.sp, color = TextTertiary)
-                    }
-                    // 图片缩略图
-                    if (item.pics.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            item.pics.take(3).forEach { url ->
-                                AsyncImage(
-                                    model = url,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(6.dp))
-                                )
-                            }
+                    Text("🔥 ${item.lightNum} 人亮了", fontSize = 12.sp, color = TextTertiary)
+                }
+                // 图片缩略图
+                if (item.pics.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        item.pics.take(3).forEach { url ->
+                            AsyncImage(
+                                model = url,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(6.dp))
+                            )
                         }
                     }
                 }

@@ -13,7 +13,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +28,15 @@ import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.model.UserProfile
 import com.hupux.data.model.Zone
-import com.hupux.ui.home.PillButton
+import com.hupux.ui.components.HupuTopBar
 import com.hupux.ui.theme.*
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ProfileScreen(
@@ -48,31 +54,40 @@ fun ProfileScreen(
     HazeTopBarScaffold(
         modifier = Modifier.background(AppBg),
         topBar = { barModifier ->
-        Column(barModifier.statusBarsPadding()) {
-            Box(
-                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text("我的", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = DividerColor)
-        }
+            HupuTopBar(title = "我的", onBack = null, hazed = true, modifier = barModifier)
         }
     ) { topPadding ->
         when (val s = state) {
             is ProfileViewModel.State.NotLoggedIn -> NotLoggedInContent(onNavigateToLogin)
             is ProfileViewModel.State.Loading     -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                CircularProgressIndicator(color = HupuRed)
+                CircularProgressIndicator()
             }
             is ProfileViewModel.State.Error       -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(s.msg, color = HupuRed)
                     Spacer(Modifier.height(12.dp))
-                    PillButton("重试", onClick = vm::loadProfile)
+                    PrimaryCapsuleButton("重试", onClick = vm::loadProfile)
                 }
             }
             is ProfileViewModel.State.Success     -> ProfileContent(s.profile, s.followedZones, s.favoriteCountStr, s.unreadMessageCount, onPostsClick, onThreadsClick, onRecommendClick, onZoneClick, onMessagesClick, onFavoritesClick, topPadding)
         }
+    }
+}
+
+/** 主按钮口径（规范）：高 48dp、圆角 24dp 胶囊、miuix primary。 */
+@Composable
+private fun PrimaryCapsuleButton(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.height(48.dp),
+        cornerRadius = 24.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = AccentColor,
+            contentColor = MiuixTheme.colorScheme.onPrimary
+        )
+    ) {
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            color = MiuixTheme.colorScheme.onPrimary)
     }
 }
 
@@ -86,7 +101,7 @@ private fun NotLoggedInContent(onLogin: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text("发帖、点赞、关注等功能需要登录", fontSize = 13.sp, color = TextTertiary)
             Spacer(Modifier.height(28.dp))
-            PillButton("登录虎扑", onClick = onLogin)
+            PrimaryCapsuleButton("登录虎扑", onClick = onLogin)
         }
     }
 }
@@ -114,7 +129,7 @@ private fun ProfileContent(
             // 内容要滚到底部导航栏下面，毛玻璃才有东西可模糊；底部留白自己补回来
             .padding(bottom = LocalBottomBarHeight.current)
     ) {
-        // Hero
+        // Hero：头像/昵称/等级落在头图上（结构保留，只换组件）
         Box(Modifier.fillMaxWidth().height(200.dp)) {
             if (profile.headerBack.isNotEmpty()) {
                 AsyncImage(
@@ -145,9 +160,13 @@ private fun ProfileContent(
                         Text(profile.nickname, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         if (profile.levelDesc.isNotEmpty()) {
                             Spacer(Modifier.width(8.dp))
-                            Surface(color = Color.White.copy(0.22f), shape = RoundedCornerShape(4.dp)) {
-                                Text(profile.levelDesc, fontSize = 11.sp, color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color.White.copy(0.22f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(profile.levelDesc, fontSize = 11.sp, color = Color.White)
                             }
                         }
                     }
@@ -173,69 +192,61 @@ private fun ProfileContent(
 
         Spacer(Modifier.height(16.dp))
 
-        // Stats row 1：不可点击（关注、粉丝、赞、声望）
-        Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            shape = RoundedCornerShape(16.dp), color = CardBg, shadowElevation = 4.dp
+        Column(
+            Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                StatItem("关注", profile.followCount.toString())
-                Box(Modifier.width(1.dp).height(36.dp).background(Color.Gray.copy(0.2f)))
-                StatItem("粉丝", profile.beFollowCount.toString())
-                Box(Modifier.width(1.dp).height(36.dp).background(Color.Gray.copy(0.2f)))
-                StatItem("赞", profile.beLightCount.toString())
-                Box(Modifier.width(1.dp).height(36.dp).background(Color.Gray.copy(0.2f)))
-                StatItem("声望", profile.reputation.toString())
+            // Stats row 1：不可点击（关注、粉丝、赞、声望）
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    StatItem("关注", profile.followCount.toString())
+                    Box(Modifier.width(1.dp).height(36.dp).background(DividerColor))
+                    StatItem("粉丝", profile.beFollowCount.toString())
+                    Box(Modifier.width(1.dp).height(36.dp).background(DividerColor))
+                    StatItem("赞", profile.beLightCount.toString())
+                    Box(Modifier.width(1.dp).height(36.dp).background(DividerColor))
+                    StatItem("声望", profile.reputation.toString())
+                }
             }
-        }
 
-        Spacer(Modifier.height(12.dp))
-
-        // Stats row 2：可点击进入（发帖、回帖、推荐、收藏）
-        Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            shape = RoundedCornerShape(16.dp), color = CardBg, shadowElevation = 4.dp
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                StatItem("发帖", profile.postCount.toString(),
-                    onClick = { onThreadsClick(profile.uid) })
-                Box(Modifier.width(1.dp).height(36.dp).background(Color.Gray.copy(0.2f)))
-                StatItem("回帖", profile.replyCount.toString(),
-                    onClick = { onPostsClick(profile.uid) })
-                Box(Modifier.width(1.dp).height(36.dp).background(Color.Gray.copy(0.2f)))
-                StatItem("推荐", profile.beRecommendCount.toString(),
-                    onClick = { onRecommendClick(profile.uid) })
-                Box(Modifier.width(1.dp).height(36.dp).background(Color.Gray.copy(0.2f)))
-                StatItem("收藏", favoriteCountStr, onClick = onFavoritesClick)
+            // Stats row 2：可点击进入（发帖、回帖、推荐、收藏）
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    StatItem("发帖", profile.postCount.toString(),
+                        onClick = { onThreadsClick(profile.uid) })
+                    Box(Modifier.width(1.dp).height(36.dp).background(DividerColor))
+                    StatItem("回帖", profile.replyCount.toString(),
+                        onClick = { onPostsClick(profile.uid) })
+                    Box(Modifier.width(1.dp).height(36.dp).background(DividerColor))
+                    StatItem("推荐", profile.beRecommendCount.toString(),
+                        onClick = { onRecommendClick(profile.uid) })
+                    Box(Modifier.width(1.dp).height(36.dp).background(DividerColor))
+                    StatItem("收藏", favoriteCountStr, onClick = onFavoritesClick)
+                }
             }
-        }
 
-        Spacer(Modifier.height(12.dp))
-        Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            shape = RoundedCornerShape(16.dp), color = CardBg, shadowElevation = 4.dp
-        ) {
-            ProfileMenuRow(
-                icon  = Icons.Outlined.Notifications,
-                label = "消息",
-                badge = unreadMessageCount,
+            Card(
+                modifier = Modifier.fillMaxWidth(),
                 onClick = onMessagesClick
-            )
-        }
-
-        if (followedZones.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                shape = RoundedCornerShape(16.dp), color = CardBg, shadowElevation = 4.dp
             ) {
-                Column(Modifier.padding(16.dp)) {
+                ProfileMenuRow(
+                    icon  = Icons.Outlined.Notifications,
+                    label = "消息",
+                    badge = unreadMessageCount
+                )
+            }
+
+            if (followedZones.isNotEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(16.dp)
+                ) {
                     Text("我关注的专区", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     Spacer(Modifier.height(12.dp))
                     Row(
@@ -272,19 +283,19 @@ private fun ZoneChip(zone: Zone, onClick: () -> Unit) {
         Text(
             zone.topicName,
             fontSize = 11.sp,
-            color = TextSecondary,
+            color = TextPrimary,
             maxLines = 1,
             modifier = Modifier.widthIn(max = 56.dp)
         )
     }
 }
 
+/** 菜单行口径：图标 + 标题 + 徽标 + 右箭头，整行触控高 ≥48dp（内边距 16 + 图标 22 = 54）。 */
 @Composable
-private fun ProfileMenuRow(icon: ImageVector, label: String, badge: Int = 0, onClick: () -> Unit) {
+private fun ProfileMenuRow(icon: ImageVector, label: String, badge: Int = 0) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -323,7 +334,7 @@ private fun StatItem(label: String, value: String, onClick: (() -> Unit)? = null
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = mod) {
         Text(
             value, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-            color = if (onClick != null) HupuRed else TextPrimary
+            color = if (onClick != null) AccentColor else TextPrimary
         )
         Spacer(Modifier.height(2.dp))
         Text(label, fontSize = 12.sp, color = TextTertiary)

@@ -3,18 +3,15 @@ package com.hupux.ui.profile
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import org.koin.androidx.compose.koinViewModel
-import com.hupux.ui.theme.HupuRed
+import com.hupux.ui.components.HupuTopBar
+import com.hupux.ui.theme.AppBg
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserWebViewScreen(
     title: String,
@@ -22,23 +19,9 @@ fun UserWebViewScreen(
     onBack: () -> Unit,
     vm: UserWebViewViewModel = koinViewModel()
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor             = HupuRed,
-                    titleContentColor          = Color.White,
-                    navigationIconContentColor = Color.White
-                )
-            )
-        }
-    ) { padding ->
+    Column(Modifier.fillMaxSize().background(AppBg)) {
+        // 顶栏只换壳：MIUIX 顶栏（返回为玻璃圆钮），WebView 配置/回调逐字不动
+        HupuTopBar(title = title, onBack = onBack)
         AndroidView(
             factory = { ctx ->
                 val cookieManager = CookieManager.getInstance()
@@ -65,9 +48,7 @@ fun UserWebViewScreen(
                     loadUrl(url)
                 }
             },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

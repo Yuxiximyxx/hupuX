@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,12 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -30,9 +27,15 @@ import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.local.FollowedZoneEntity
 import com.hupux.data.model.Zone
-import com.hupux.data.model.ZoneCategory
+import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.HupuTopBar
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 
 /** 「全部专区」网格列数。每格约 63dp，5 列时约 16% 的专区名会被截断；6 列会到 40%。 */
 private const val ZONE_GRID_COLUMNS = 5
@@ -56,27 +59,24 @@ fun ZoneListScreen(
     HazeTopBarScaffold(
         modifier = Modifier.background(AppBg),
         topBar = { barModifier ->
-        // ── Header ───────────────────────────────────────────────
-        Column(barModifier.statusBarsPadding()) {
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("发现专区", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary)
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onSearchClick) {
-                    Icon(Icons.Outlined.Search, contentDescription = "搜索", tint = TextPrimary)
+            HupuTopBar(
+                title = "发现专区",
+                modifier = barModifier,
+                hazed = true,
+                actions = {
+                    GlassIconButton(
+                        icon = Icons.Outlined.Search,
+                        contentDescription = "搜索",
+                        onClick = onSearchClick
+                    )
                 }
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = DividerColor)
-        }
+            )
         }
     ) { topPadding ->
         Box(Modifier.fillMaxSize()) {
             when (val s = state) {
                 is ZoneListUiState.Loading -> CircularProgressIndicator(
-                    Modifier.align(Alignment.Center), color = HupuRed)
+                    Modifier.align(Alignment.Center))
                 is ZoneListUiState.Error   -> Column(
                     Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -91,9 +91,11 @@ fun ZoneListScreen(
 
                     LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
+                            start = 16.dp, end = 16.dp,
                             top    = topPadding + 12.dp,
-                            bottom = 16.dp + LocalBottomBarHeight.current
-                        )) {
+                            bottom = LocalBottomBarHeight.current
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
                         // ── 我的关注 ─────────────────────────────
                         if (followed.isNotEmpty()) {
@@ -165,18 +167,11 @@ fun ZoneListScreen(
 
 @Composable
 private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier        = Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp),
-        shape           = RoundedCornerShape(16.dp),
-        color           = CardBg,
-        shadowElevation = 4.dp
-    ) {
-        Column {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextSecondary,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = DividerColor)
-            content()
-        }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextSecondary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+        HorizontalDivider(thickness = 0.5.dp, color = DividerColor)
+        content()
     }
 }
 
@@ -192,7 +187,7 @@ private fun FollowedZoneRow(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(model = zone.topicLogo, contentDescription = null,
@@ -249,7 +244,7 @@ private fun ZoneGridCell(
             )
             // 右上角关注徽标，可直接点击切换（点格子其余部分才是进专区）。
             // 绝大多数专区都没关注，所以未关注只用浅灰描边「+」，不抢眼；
-            // 已关注才用红底「✓」，满屏格子里一眼能找到自己关注的。
+            // 已关注才用红底「✓」（品牌语义强调，保留 HupuRed），满屏格子里一眼能找到自己关注的。
             Box(
                 Modifier
                     .align(Alignment.TopEnd)

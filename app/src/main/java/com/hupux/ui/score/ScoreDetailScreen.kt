@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +37,14 @@ import com.hupux.ui.components.HupuTopBar
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 /** 徽章蓝（客队） */
@@ -71,7 +78,7 @@ fun ScoreDetailScreen(
         Box(Modifier.fillMaxSize().hazeSource()) {
             when {
                 state.isLoading -> CircularProgressIndicator(
-                    Modifier.align(Alignment.Center), color = HupuRed)
+                    Modifier.align(Alignment.Center))
 
                 state.error != null -> Column(
                     Modifier.align(Alignment.Center),
@@ -95,14 +102,15 @@ fun ScoreDetailScreen(
                     val board = state.board!!
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = 16.dp)
+                        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (board.raterText.isNotEmpty()) {
                             item {
                                 Text(
                                     board.raterText,
                                     fontSize = 12.sp, color = TextTertiary,
-                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -118,7 +126,7 @@ fun ScoreDetailScreen(
                             Text(
                                 "点击条目可打分与评论",
                                 fontSize = 11.sp, color = TextTertiary,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                                modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp)
                             )
                         }
                     }
@@ -143,7 +151,8 @@ private fun EsportScoreContent(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = 24.dp)
+        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 比赛头：主队 比分 客队
         item { MatchHeaderCard(detail) }
@@ -159,7 +168,7 @@ private fun EsportScoreContent(
                 Text(
                     detail.raterText,
                     fontSize = 11.sp, color = TextTertiary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp)
                 )
             }
         }
@@ -195,7 +204,7 @@ private fun EsportScoreContent(
             Text(
                 "点击选手卡片可打分与评论",
                 fontSize = 11.sp, color = TextTertiary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp)
             )
         }
     }
@@ -203,14 +212,12 @@ private fun EsportScoreContent(
 
 @Composable
 private fun MatchHeaderCard(detail: EsportMatchScore) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = CardBg,
-        shadowElevation = 1.dp
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 18.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 12.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -251,7 +258,7 @@ private fun MatchHeaderCard(detail: EsportMatchScore) {
 private fun OverallTitleRow(detail: EsportMatchScore) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(top = 2.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -282,7 +289,7 @@ private fun OverallTitleRow(detail: EsportMatchScore) {
 @Composable
 private fun PairRow(pair: PlayerScorePair) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -305,7 +312,10 @@ private fun PairRow(pair: PlayerScorePair) {
 
 @Composable
 private fun ScoreBadge(score: Double, color: Color) {
-    Surface(color = color, shape = RoundedCornerShape(6.dp)) {
+    Box(
+        Modifier.clip(RoundedCornerShape(6.dp)).background(color),
+        contentAlignment = Alignment.Center
+    ) {
         Text(
             formatScore(score),
             fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White,
@@ -315,6 +325,7 @@ private fun ScoreBadge(score: Double, color: Color) {
     }
 }
 
+/** 单局切换：独立按钮 + 间距（规范 §7.2），选中态走主题强调色，不贴块。 */
 @Composable
 private fun GameTabRow(
     games: List<GameScoreBoard>,
@@ -323,22 +334,23 @@ private fun GameTabRow(
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         games.forEachIndexed { i, g ->
             val isSel = i == selected
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (isSel) CardBg else Color.Transparent,
-                shadowElevation = if (isSel) 1.dp else 0.dp,
-                modifier = Modifier.clickable(onClick = { onSelect(i) })
+            Button(
+                onClick = { onSelect(i) },
+                colors = if (isSel) ButtonDefaults.buttonColorsPrimary()
+                         else ButtonDefaults.buttonColors(
+                             color = MiuixTheme.colorScheme.secondaryContainer,
+                             contentColor = TextTertiary
+                         )
             ) {
                 Text(
                     g.gameName,
                     fontSize = 13.sp,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSel) TextPrimary else TextTertiary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    color = if (isSel) MiuixTheme.colorScheme.onPrimary else TextTertiary
                 )
             }
         }
@@ -346,7 +358,9 @@ private fun GameTabRow(
 }
 
 /**
- * 双方战队切换条：左右各一队，点中哪队就显示哪队的队员。
+ * 双方战队切换条：真分段控件（规范 §7.2）——外层轨道（次级容器色、圆角 16dp）
+ * + 选中指示块（卡面色圆角块，与轨道留 4dp 内边距），左右各一队，
+ * 点中哪队就显示哪队的队员。
  */
 @Composable
 private fun TeamSwitchRow(
@@ -359,16 +373,17 @@ private fun TeamSwitchRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(CardBg)
+            .clip(RoundedCornerShape(16.dp))
+            .background(BgGray)
+            .padding(4.dp)
     ) {
         TeamSwitchCell(
-            team = home, accent = Color(0xFFE23B3B),
+            team = home,
             selected = selected == 0, onClick = { onSelect(0) },
             modifier = Modifier.weight(1f)
         )
         TeamSwitchCell(
-            team = away, accent = Color(0xFF6B9BFF),
+            team = away,
             selected = selected == 1, onClick = { onSelect(1) },
             modifier = Modifier.weight(1f)
         )
@@ -378,15 +393,14 @@ private fun TeamSwitchRow(
 @Composable
 private fun TeamSwitchCell(
     team: EsportTeamScore,
-    accent: Color,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) accent.copy(alpha = 0.16f) else Color.Transparent)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) CardBg else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.Center,
@@ -414,77 +428,77 @@ private fun PlayerScoreCard(
     onClick: () -> Unit
 ) {
     val dark = isSystemInDarkTheme()
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = CardBg,
-        shadowElevation = 1.dp
+    // 全场最高分行高亮：分数达到 9.0 起用热度色（与 scoreColor 同一判据）
+    val isTopScore = player.score >= 9.0
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        onClick = onClick,
+        insideMargin = PaddingValues(16.dp)
     ) {
-        Column(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(
-                    model = player.avatar, contentDescription = player.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(52.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(BgGray)
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(player.name, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val sub = player.stats.ifEmpty { player.label }
-                    if (sub.isNotEmpty()) {
-                        Spacer(Modifier.height(3.dp))
-                        Text(sub, fontSize = 12.sp, color = TextSecondary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        repeat(5) {
-                            Icon(
-                                Icons.Outlined.Star, contentDescription = null,
-                                tint = TextTertiary, modifier = Modifier.size(13.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        formatScore(player.score),
-                        fontSize = 24.sp, fontWeight = FontWeight.Black, color = ScoreBlue
-                    )
-                    Text(
-                        "${player.scoreCount} JR's评分",
-                        fontSize = 11.sp, color = TextTertiary
-                    )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(
+                model = player.avatar, contentDescription = player.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(52.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(BgGray)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(player.name, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = player.stats.ifEmpty { player.label }
+                if (sub.isNotEmpty()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(sub, fontSize = 12.sp, color = TextSecondary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (player.hotComment.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            player.hotComment,
-                            fontSize = 13.sp,
-                            color = if (dark) Color(0xFFD29A5B) else Color(0xFF9A6220),
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(6.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(5) {
                         Icon(
-                            Icons.Outlined.OpenInNew, contentDescription = null,
-                            tint = TextTertiary, modifier = Modifier.size(14.dp)
+                            Icons.Outlined.Star, contentDescription = null,
+                            tint = TextTertiary, modifier = Modifier.size(13.dp)
                         )
                     }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    formatScore(player.score),
+                    fontSize = 24.sp, fontWeight = FontWeight.Black,
+                    color = if (isTopScore) HotColor else ScoreBlue
+                )
+                Text(
+                    "${player.scoreCount} JR's评分",
+                    fontSize = 11.sp, color = TextTertiary
+                )
+            }
+        }
+        if (player.hotComment.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        player.hotComment,
+                        fontSize = 13.sp,
+                        color = if (dark) Color(0xFFD29A5B) else Color(0xFF9A6220),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Outlined.OpenInNew, contentDescription = null,
+                        tint = TextTertiary, modifier = Modifier.size(14.dp)
+                    )
                 }
             }
         }
@@ -495,17 +509,13 @@ private fun PlayerScoreCard(
 
 @Composable
 private fun ScoredItemRow(item: ScoredItem, onClick: (() -> Unit)?) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = CardBg,
-        shadowElevation = 1.dp
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        onClick = onClick,
+        insideMargin = PaddingValues(16.dp)
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(14.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box {
@@ -532,10 +542,13 @@ private fun ScoredItemRow(item: ScoredItem, onClick: (() -> Unit)?) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(item.name, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                        color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
                     if (item.label.isNotEmpty()) {
                         Spacer(Modifier.width(6.dp))
-                        Surface(color = TagBg, shape = RoundedCornerShape(999.dp)) {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(999.dp)).background(TagBg)
+                        ) {
                             Text(item.label, fontSize = 10.sp, color = HupuRed,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
@@ -557,12 +570,28 @@ private fun ScoredItemRow(item: ScoredItem, onClick: (() -> Unit)?) {
 
             Spacer(Modifier.width(10.dp))
 
-            Text(
-                formatScore(item.score),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = scoreColor(item.score)
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    formatScore(item.score),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scoreColor(item.score)
+                )
+                Spacer(Modifier.height(4.dp))
+                // 细评分条：分数占 10 分制的比例，颜色与大分数同判据（scoreColor）
+                Box(
+                    Modifier.width(56.dp).height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(BgGray)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction = (item.score / 10.0).toFloat().coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(scoreColor(item.score))
+                    )
+                }
+            }
         }
     }
 }

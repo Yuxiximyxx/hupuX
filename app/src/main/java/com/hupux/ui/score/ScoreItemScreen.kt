@@ -10,11 +10,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,6 +32,18 @@ import com.hupux.ui.components.HupuTopBar
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.extra.SuperDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 @Composable
@@ -73,7 +90,7 @@ fun ScoreItemScreen(
         Box(Modifier.fillMaxSize().hazeSource()) {
             when {
                 state.isLoading -> CircularProgressIndicator(
-                    Modifier.align(Alignment.Center), color = HupuRed)
+                    Modifier.align(Alignment.Center))
 
                 state.error != null -> Column(
                     Modifier.align(Alignment.Center),
@@ -89,7 +106,8 @@ fun ScoreItemScreen(
                     contentPadding = PaddingValues(
                         top    = 12.dp + padding.calculateTopPadding(),
                         bottom = 12.dp + padding.calculateBottomPadding()
-                    )
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     state.detail?.let { d ->
                         item { ItemHeader(d, onRate = { showRating = true }) }
@@ -98,7 +116,7 @@ fun ScoreItemScreen(
                         Text(
                             if (state.totalComments > 0) "评论 ${state.totalComments}" else "评论",
                             fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 10.dp)
                         )
                     }
                     if (state.comments.isEmpty()) {
@@ -106,7 +124,7 @@ fun ScoreItemScreen(
                             Text(
                                 "还没有评论，来说两句",
                                 fontSize = 13.sp, color = TextTertiary,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)
+                                modifier = Modifier.padding(horizontal = 32.dp, vertical = 20.dp)
                             )
                         }
                     }
@@ -122,7 +140,12 @@ fun ScoreItemScreen(
                             LaunchedEffect(state.cursor) { vm.loadComments() }
                             Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
                                 CircularProgressIndicator(
-                                    Modifier.size(22.dp), color = HupuRed, strokeWidth = 2.dp)
+                                    size = 22.dp,
+                                    strokeWidth = 2.dp,
+                                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                        foregroundColor = HupuRed
+                                    )
+                                )
                             }
                         }
                     }
@@ -131,15 +154,14 @@ fun ScoreItemScreen(
         }
     }
 
-    if (showRating) {
-        RatingDialog(
-            myScore   = state.detail?.myScore ?: 0,
-            submitting = state.submitting,
-            onDismiss = { showRating = false },
-            onPick    = { stars -> vm.submitScore(stars); showRating = false },
-            onCancelScore = { vm.cancelScore(); showRating = false }
-        )
-    }
+    RatingDialog(
+        show       = showRating,
+        myScore    = state.detail?.myScore ?: 0,
+        submitting = state.submitting,
+        onDismiss = { showRating = false },
+        onPick    = { stars -> vm.submitScore(stars); showRating = false },
+        onCancelScore = { vm.cancelScore(); showRating = false }
+    )
     }
 }
 
@@ -147,70 +169,72 @@ fun ScoreItemScreen(
 
 @Composable
 private fun ItemHeader(d: ScoreItemDetail, onRate: () -> Unit) {
-    Surface(
+    Card(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(16.dp), color = CardBg, shadowElevation = 1.dp
+        insideMargin = PaddingValues(16.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                AsyncImage(
+                    model = d.avatar, contentDescription = d.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(56.dp).clip(CircleShape).background(BgGray)
+                )
+                if (d.teamLogo.isNotEmpty()) {
                     AsyncImage(
-                        model = d.avatar, contentDescription = d.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(56.dp).clip(CircleShape).background(BgGray)
+                        model = d.teamLogo, contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.align(Alignment.BottomEnd).size(20.dp)
+                            .clip(CircleShape).background(CardBg)
                     )
-                    if (d.teamLogo.isNotEmpty()) {
-                        AsyncImage(
-                            model = d.teamLogo, contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.align(Alignment.BottomEnd).size(20.dp)
-                                .clip(CircleShape).background(CardBg)
-                        )
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(d.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                        if (d.label.isNotEmpty()) {
-                            Spacer(Modifier.width(6.dp))
-                            Surface(color = TagBg, shape = RoundedCornerShape(999.dp)) {
-                                Text(d.label, fontSize = 10.sp, color = HupuRed,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                            }
-                        }
-                    }
-                    if (d.stats.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(d.stats, fontSize = 13.sp, color = TextSecondary)
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        String.format(Locale.US, "%.1f", d.scoreAvg),
-                        fontSize = 26.sp, fontWeight = FontWeight.Bold, color = HotColor
-                    )
-                    Text("${d.scoreCount} 人", fontSize = 11.sp, color = TextTertiary)
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = DividerColor)
-            Spacer(Modifier.height(12.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (d.myScore > 0) "我打了 ${d.myScore} 分" else "还没打分",
-                    fontSize = 14.sp,
-                    color = if (d.myScore > 0) TextPrimary else TextSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-                if (d.canScore) {
-                    PillButton(if (d.myScore > 0) "修改评分" else "打分", onClick = onRate)
-                } else {
-                    Text("该对象暂不可评分", fontSize = 12.sp, color = TextTertiary)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(d.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                    if (d.label.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            Modifier.clip(RoundedCornerShape(999.dp)).background(TagBg)
+                        ) {
+                            Text(d.label, fontSize = 10.sp, color = HupuRed,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
+                    }
                 }
+                if (d.stats.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(d.stats, fontSize = 13.sp, color = TextSecondary)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    String.format(Locale.US, "%.1f", d.scoreAvg),
+                    fontSize = 26.sp, fontWeight = FontWeight.Bold, color = HotColor
+                )
+                Text("${d.scoreCount} 人", fontSize = 11.sp, color = TextTertiary)
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider(color = DividerColor)
+        Spacer(Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (d.myScore > 0) "我打了 ${d.myScore} 分" else "还没打分",
+                fontSize = 14.sp,
+                color = if (d.myScore > 0) TextPrimary else TextSecondary,
+                modifier = Modifier.weight(1f)
+            )
+            if (d.canScore) {
+                PillButton(if (d.myScore > 0) "修改评分" else "打分", onClick = onRate)
+            } else {
+                Text("该对象暂不可评分", fontSize = 12.sp, color = TextTertiary)
             }
         }
     }
@@ -220,6 +244,7 @@ private fun ItemHeader(d: ScoreItemDetail, onRate: () -> Unit) {
 
 @Composable
 private fun RatingDialog(
+    show: Boolean,
     /** 当前分数，10 分制；0 表示未打分 */
     myScore: Int,
     submitting: Boolean,
@@ -227,116 +252,159 @@ private fun RatingDialog(
     onPick: (Int) -> Unit,
     onCancelScore: () -> Unit
 ) {
-    var picked by remember { mutableStateOf(myScore / 2) }
-    AlertDialog(
-        onDismissRequest = { if (!submitting) onDismiss() },
-        containerColor = CardBg,
-        title = { Text("给 TA 打分", color = TextPrimary, fontWeight = FontWeight.Bold) },
-        text = {
-            Column {
+    var picked by remember(myScore) { mutableIntStateOf(myScore / 2) }
+    SuperDialog(
+        show = show,
+        title = "给 TA 打分",
+        summary = if (myScore > 0) "当前 $myScore 分，可修改或取消" else "五星制，每星 2 分",
+        onDismissRequest = { if (!submitting) onDismiss() }
+    ) {
+        Column {
+            Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                (1..5).forEach { i ->
+                    IconButton(onClick = { picked = i }, enabled = !submitting) {
+                        Icon(
+                            if (i <= picked) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            contentDescription = "$i 星",
+                            tint = if (i <= picked) HotColor else TextTertiary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+            }
+            if (picked > 0) {
                 Text(
-                    if (myScore > 0) "当前 $myScore 分，可修改或取消"
-                    else "五星制，每星 2 分",
-                    fontSize = 13.sp, color = TextSecondary
+                    "${picked * 2} 分",
+                    fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HotColor,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                 )
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                    (1..5).forEach { i ->
-                        IconButton(onClick = { picked = i }, enabled = !submitting) {
-                            Icon(
-                                if (i <= picked) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = "$i 星",
-                                tint = if (i <= picked) HotColor else TextTertiary,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
+            }
+            Spacer(Modifier.height(16.dp))
+            // 双钮规范：高 48dp、圆角 24dp 全胶囊、等宽、间距 12dp；
+            // 已打分时「取消评分」作次钮与「关闭」并排放在主钮行上方
+            if (myScore > 0) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = onCancelScore,
+                        enabled = !submitting,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        cornerRadius = 24.dp,
+                        colors = ButtonDefaults.buttonColors(
+                            color = MiuixTheme.colorScheme.secondaryContainer,
+                            contentColor = TextSecondary
+                        )
+                    ) {
+                        Text("取消评分", fontSize = 14.sp, color = TextSecondary)
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        enabled = !submitting,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        cornerRadius = 24.dp,
+                        colors = ButtonDefaults.buttonColors(
+                            color = MiuixTheme.colorScheme.secondaryContainer,
+                            contentColor = TextSecondary
+                        )
+                    ) {
+                        Text("关闭", fontSize = 14.sp, color = TextSecondary)
                     }
                 }
-                if (picked > 0) {
-                    Text(
-                        "${picked * 2} 分",
-                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HotColor,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                    )
-                }
+                Spacer(Modifier.height(12.dp))
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { if (picked > 0) onPick(picked) }, enabled = picked > 0 && !submitting) {
-                Text("确定", color = HupuRed, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            Row {
-                if (myScore > 0) {
-                    TextButton(onClick = onCancelScore, enabled = !submitting) {
-                        Text("取消评分", color = TextSecondary)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (myScore <= 0) {
+                    Button(
+                        onClick = onDismiss,
+                        enabled = !submitting,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        cornerRadius = 24.dp,
+                        colors = ButtonDefaults.buttonColors(
+                            color = MiuixTheme.colorScheme.secondaryContainer,
+                            contentColor = TextSecondary
+                        )
+                    ) {
+                        Text("关闭", fontSize = 14.sp, color = TextSecondary)
                     }
                 }
-                TextButton(onClick = onDismiss, enabled = !submitting) {
-                    Text("关闭", color = TextSecondary)
+                Button(
+                    onClick = { if (picked > 0) onPick(picked) },
+                    enabled = picked > 0 && !submitting,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    cornerRadius = 24.dp,
+                    colors = ButtonDefaults.buttonColorsPrimary()
+                ) {
+                    Text("确定", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.onPrimary)
                 }
             }
         }
-    )
+    }
 }
 
 // ─── 评论 ────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun CommentRow(comment: ScoreComment, onReply: () -> Unit, onLight: () -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp), color = CardBg, shadowElevation = 1.dp
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        onClick = onReply,
+        insideMargin = PaddingValues(16.dp)
     ) {
-        Column(Modifier.clickable(onClick = onReply).padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(
-                    model = comment.userHead, contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(28.dp).clip(CircleShape).background(BgGray)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(comment.userName, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                    color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
-                if (comment.score > 0) {
-                    Surface(color = TagBg, shape = RoundedCornerShape(999.dp)) {
-                        Text("打了 ${comment.score} 分", fontSize = 10.sp, color = HupuRed,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                    }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(
+                model = comment.userHead, contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(28.dp).clip(CircleShape).background(BgGray)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(comment.userName, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f))
+            if (comment.score > 0) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(TagBg)
+                ) {
+                    Text("打了 ${comment.score} 分", fontSize = 10.sp, color = HupuRed,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(comment.content, fontSize = 15.sp, lineHeight = 22.sp, color = TextPrimary)
+        comment.images.forEach { url ->
             Spacer(Modifier.height(8.dp))
-            Text(comment.content, fontSize = 15.sp, lineHeight = 22.sp, color = TextPrimary)
-            comment.images.forEach { url ->
-                Spacer(Modifier.height(8.dp))
-                AsyncImage(
-                    model = url, contentDescription = null,
-                    contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    buildString {
-                        append(comment.date)
-                        if (comment.ipLocation.isNotEmpty()) append(" · ${comment.ipLocation}")
-                        if (comment.subCommentCount > 0) append(" · ${comment.subCommentCount} 回复")
-                    },
-                    fontSize = 11.sp, color = TextTertiary, modifier = Modifier.weight(1f)
-                )
-                // 点亮沿用帖子页的「👍 数字」样式，点亮后变红
-                Text(
-                    if (comment.lightCount > 0) "👍 ${comment.lightCount}" else "👍",
-                    fontSize = 12.sp,
-                    color = if (comment.hasLight) HupuRed else TextTertiary,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onLight)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
+            AsyncImage(
+                model = url, contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                buildString {
+                    append(comment.date)
+                    if (comment.ipLocation.isNotEmpty()) append(" · ${comment.ipLocation}")
+                    if (comment.subCommentCount > 0) append(" · ${comment.subCommentCount} 回复")
+                },
+                fontSize = 11.sp, color = TextTertiary, modifier = Modifier.weight(1f)
+            )
+            // 点亮沿用帖子页的「👍 数字」样式，点亮后变红
+            Text(
+                if (comment.lightCount > 0) "👍 ${comment.lightCount}" else "👍",
+                fontSize = 12.sp,
+                color = if (comment.hasLight) HupuRed else TextTertiary,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onLight)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
         }
     }
 }
@@ -350,9 +418,9 @@ private fun CommentInputBar(
     onCancelReply: () -> Unit,
     onSend: () -> Unit
 ) {
-    // imePadding 放在 hazeBar 前面：先把整条栏顶到键盘上方，毛玻璃背景才不会
-    // 延伸到键盘后面那块看不见的区域
-    Column(Modifier.fillMaxWidth().imePadding().hazeBar()) {
+    // imePadding 放在 hazeBottomBar 前面：先把整条栏顶到键盘上方，毛玻璃背景
+    // 才不会延伸到键盘后面那块看不见的区域；底部条用全幅模糊（不做渐进）
+    Column(Modifier.fillMaxWidth().imePadding().hazeBottomBar()) {
         HorizontalDivider(thickness = 0.5.dp, color = DividerColor)
         if (replyingTo != null) {
             Row(
@@ -361,7 +429,7 @@ private fun CommentInputBar(
             ) {
                 Text("回复 $replyingTo", fontSize = 12.sp, color = TextSecondary,
                     modifier = Modifier.weight(1f))
-                Text("取消", fontSize = 12.sp, color = HupuRed,
+                Text("取消", fontSize = 12.sp, color = AccentColor,
                     modifier = Modifier.clickable(onClick = onCancelReply))
             }
         }
@@ -379,15 +447,22 @@ private fun CommentInputBar(
                 maxLines = 4,
                 enabled = enabled,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor   = HupuRed,
+                    focusedBorderColor   = AccentColor,
                     unfocusedBorderColor = DividerColor
                 )
             )
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = onSend, enabled = enabled && value.isNotBlank()) {
-                Text("发送", color = if (value.isNotBlank()) HupuRed else TextTertiary,
-                    fontWeight = FontWeight.Bold)
-            }
+            TextButton(
+                text = "发送",
+                onClick = onSend,
+                enabled = enabled && value.isNotBlank(),
+                colors = ButtonDefaults.textButtonColors(
+                    color = Color.Transparent,
+                    disabledColor = Color.Transparent,
+                    textColor = AccentColor,
+                    disabledTextColor = TextTertiary
+                )
+            )
         }
     }
 }

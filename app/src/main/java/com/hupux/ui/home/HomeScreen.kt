@@ -5,30 +5,23 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -38,11 +31,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
-import androidx.compose.material.icons.outlined.Settings
 import com.hupux.data.model.HotItem
 import com.hupux.data.model.Post
+import com.hupux.ui.components.GlassIconButton
 import com.hupux.ui.theme.*
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -77,7 +75,7 @@ fun HomeScreen(
 
     Column(Modifier.fillMaxSize().background(AppBg)) {
 
-        // ── Header card ───────────────────────────────────────────
+        // ── Header：大标题直接落在页面底色上，右侧玻璃圆钮 ───────
         AnimatedVisibility(
             visible = headerVisible,
             enter = expandVertically(animationSpec = tween(700)),
@@ -86,7 +84,6 @@ fun HomeScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(HeaderBg)
                     .statusBarsPadding()
             ) {
                 Column {
@@ -95,18 +92,23 @@ fun HomeScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .padding(start = 20.dp, end = 4.dp),
+                            .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("虎扑", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
-                            color = HupuRed)
+                        Text("虎扑X", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary)
                         Spacer(Modifier.weight(1f))
-                        IconButton(onClick = onSearchClick) {
-                            Icon(Icons.Outlined.Search, contentDescription = "搜索", tint = TextPrimary)
-                        }
-                        IconButton(onClick = onSettingsClick) {
-                            Icon(Icons.Outlined.Settings, contentDescription = "设置", tint = TextPrimary)
-                        }
+                        GlassIconButton(
+                            icon = Icons.Outlined.Search,
+                            contentDescription = "搜索",
+                            onClick = onSearchClick
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        GlassIconButton(
+                            icon = Icons.Outlined.Settings,
+                            contentDescription = "设置",
+                            onClick = onSettingsClick
+                        )
                     }
 
                     // Banner
@@ -128,7 +130,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize()) {
             when {
                 state.isLoading -> CircularProgressIndicator(
-                    Modifier.align(Alignment.Center), color = HupuRed)
+                    Modifier.align(Alignment.Center))
                 state.error != null -> Column(
                     Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -140,7 +142,11 @@ fun HomeScreen(
                 state.selectedTab == 0 -> LazyColumn(
                     state = recommendListState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp + LocalBottomBarHeight.current)
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp,
+                        top = 12.dp, bottom = LocalBottomBarHeight.current
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(state.recommendPosts, key = { it.tid }) { post ->
                         PostCard(post = post, onClick = { onPostClick(post.tid) })
@@ -190,7 +196,7 @@ private fun NewsBanner(posts: List<Post>, onPostClick: (String) -> Unit) {
                         1f to Color.Black.copy(0.7f))))
                 Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
                     if (post.label.isNotEmpty()) {
-                        Surface(color = HupuRed, shape = RoundedCornerShape(4.dp)) {
+                        Box(Modifier.background(HupuRed, RoundedCornerShape(4.dp))) {
                             Text(post.label, fontSize = 10.sp, color = Color.White,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
@@ -222,7 +228,7 @@ private fun NewsBanner(posts: List<Post>, onPostClick: (String) -> Unit) {
 @Composable
 private fun PlasticTabRow(selectedIndex: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("推荐", "热榜")
-    // 下划线式 Tab：不再用大面积色块胶囊，选中态靠红色文字 + 3dp 指示条
+    // 下划线式 Tab：不再用大面积色块胶囊，选中态靠强调色文字 + 3dp 指示条
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.Start
@@ -240,7 +246,7 @@ private fun PlasticTabRow(selectedIndex: Int, onSelect: (Int) -> Unit) {
                     label,
                     fontSize   = 15.sp,
                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    color      = if (sel) HupuRed else TextSecondary
+                    color      = if (sel) AccentColor else TextSecondary
                 )
                 Spacer(Modifier.height(5.dp))
                 Box(
@@ -248,7 +254,7 @@ private fun PlasticTabRow(selectedIndex: Int, onSelect: (Int) -> Unit) {
                         .width(20.dp)
                         .height(3.dp)
                         .background(
-                            if (sel) HupuRed else Color.Transparent,
+                            if (sel) AccentColor else Color.Transparent,
                             RoundedCornerShape(2.dp)
                         )
                 )
@@ -270,7 +276,7 @@ private fun HotFeed(
 ) {
     when {
         isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-            CircularProgressIndicator(color = HupuRed)
+            CircularProgressIndicator()
         }
         error != null -> Column(Modifier.fillMaxSize(), Arrangement.Center,
             Alignment.CenterHorizontally) {
@@ -279,7 +285,11 @@ private fun HotFeed(
             PillButton("重试", onClick = onRetry)
         }
         else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp + LocalBottomBarHeight.current)) {
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp,
+                top = 12.dp, bottom = LocalBottomBarHeight.current
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.tagId }) { item ->
                 HotItemCard(item, onClick = { onTopicClick(item.tagId, item.tagName) })
             }
@@ -289,18 +299,13 @@ private fun HotFeed(
 
 @Composable
 private fun HotItemCard(item: HotItem, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 5.dp)
-            .clickable(onClick = onClick),
-        shape           = RoundedCornerShape(16.dp),
-        color           = CardBg,
-        shadowElevation = 4.dp
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        onClick = onClick
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            // 排名徽标：前三名红色
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // 排名徽标：前三名红色（热度语义强调，保留品牌红）
             val rankColor = if (item.rank <= 3) HupuRed else TextTertiary
             Text(
                 item.rank.toString(),
@@ -329,26 +334,18 @@ private fun formatHeat(heat: Long): String = when {
 
 @Composable
 fun PostCard(post: Post, onClick: () -> Unit) {
-    // 阴影压到 1dp：层级靠背景色 + 间距 + 字重表达，而不是靠一块块「浮起来」的卡片
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clickable(onClick = onClick),
-        shape         = RoundedCornerShape(16.dp),
-        color         = CardBg,
-        shadowElevation = 1.dp,
-        tonalElevation  = 0.dp
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        onClick = onClick
     ) {
-        Column(Modifier.padding(16.dp)) {
-            when {
-                post.images.size >= 3 -> ThreePicContent(post)
-                post.images.size == 1 -> OnePicContent(post)
-                else                  -> TextContent(post)
-            }
-            Spacer(Modifier.height(10.dp))
-            PostStats(post)
+        when {
+            post.images.size >= 3 -> ThreePicContent(post)
+            post.images.size == 1 -> OnePicContent(post)
+            else                  -> TextContent(post)
         }
+        Spacer(Modifier.height(10.dp))
+        PostStats(post)
     }
 }
 
@@ -392,7 +389,7 @@ private fun PostStats(post: Post) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (post.label.isNotEmpty()) {
             // 分类标签：浅红底 + 品牌红文字的轻量胶囊，不用深色实心块
-            Surface(color = TagBg, shape = RoundedCornerShape(999.dp)) {
+            Box(Modifier.background(TagBg, RoundedCornerShape(999.dp))) {
                 Text(post.label, fontSize = 12.sp, color = HupuRed,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
             }
@@ -407,57 +404,48 @@ private fun PostStats(post: Post) {
 
 @Composable
 private fun FollowedPostCard(post: Post, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 5.dp)
-            .clickable(onClick = onClick),
-        shape           = RoundedCornerShape(16.dp),
-        color           = CardBg,
-        shadowElevation = 4.dp
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        onClick = onClick
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (post.label.isNotEmpty()) {
-                    Surface(color = HupuRed.copy(0.08f), shape = RoundedCornerShape(4.dp)) {
-                        Text(post.label, fontSize = 11.sp, color = HupuRed,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
-                    }
-                    Spacer(Modifier.width(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (post.label.isNotEmpty()) {
+                Box(Modifier.background(TagBg, RoundedCornerShape(4.dp))) {
+                    Text(post.label, fontSize = 11.sp, color = HupuRed,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                 }
-                Spacer(Modifier.weight(1f))
-                Text(post.time, fontSize = 11.sp, color = TextTertiary)
+                Spacer(Modifier.width(6.dp))
             }
-            Spacer(Modifier.height(7.dp))
-            Text(post.title, fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 24.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, color = TextPrimary)
-            Spacer(Modifier.height(8.dp))
-            Row {
-                Text("💬 ${post.replies}", fontSize = 12.sp, color = TextTertiary)
-                Spacer(Modifier.width(10.dp))
-                Text("👍 ${post.recommendNum}", fontSize = 12.sp, color = TextTertiary)
-            }
+            Spacer(Modifier.weight(1f))
+            Text(post.time, fontSize = 11.sp, color = TextTertiary)
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(post.title, fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 24.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, color = TextPrimary)
+        Spacer(Modifier.height(8.dp))
+        Row {
+            Text("💬 ${post.replies}", fontSize = 12.sp, color = TextTertiary)
+            Spacer(Modifier.width(10.dp))
+            Text("👍 ${post.recommendNum}", fontSize = 12.sp, color = TextTertiary)
         }
     }
 }
 
 // ─── Shared UI helpers ────────────────────────────────────────────────────────
 
+/** 主按钮（MIUIX Button 主色胶囊：高 48dp、圆角 24dp）。签名不变，其他页面照旧引用。 */
 @Composable
 fun PillButton(label: String, onClick: () -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .height(40.dp)
-            .defaultMinSize(minWidth = 120.dp)
-            .shadow(6.dp, RoundedCornerShape(20.dp))
-            .background(
-                Brush.horizontalGradient(listOf(HupuRed, Color(0xFFFF3B4C))),
-                RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 28.dp)
+    Button(
+        onClick = onClick,
+        modifier = Modifier.height(48.dp),
+        cornerRadius = 24.dp,
+        minWidth = 120.dp,
+        minHeight = 48.dp,
+        colors = ButtonDefaults.buttonColorsPrimary(),
+        insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp)
     ) {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
-

@@ -74,7 +74,20 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
+import androidx.compose.material3.Surface
+import top.yukonga.miuix.kmp.basic.IconButton
+import com.hupux.ui.components.GlassIconButton
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.extra.SuperBottomSheet
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,7 +114,6 @@ import com.hupux.ui.theme.*
 // 图片点击回调，由 PostDetailScreen 提供，HtmlText 和 PostBodyWebView 消费
 private val LocalImageClick = staticCompositionLocalOf<(String) -> Unit> { {} }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostDetailScreen(
     tid: String,
@@ -125,44 +137,46 @@ fun PostDetailScreen(
         // 正文是 WebView，战报帖里几十张动图在持续重绘，套进 haze 源会一直闪
         hazed = false,
         topBar = { barModifier ->
-        // ── Top bar ───────────────────────────────────────────────
+        // ── Top bar（返回/分享换玻璃圆钮，去 divider；hazed=false 保持：
+        // 正文 WebView 不进采样，见 HazeTopBarScaffold 调用处注释）──
         Box(barModifier.statusBarsPadding()) {
             Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = TextPrimary)
-                }
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    onClick = onBack
+                )
+                Spacer(Modifier.width(12.dp))
                 Text(s?.post?.topicName ?: "", fontSize = 16.sp, fontWeight = FontWeight.Medium,
                     color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f))
                 if (s != null) {
                     val context = LocalContext.current
-                    IconButton(onClick = {
-                        val url = "https://m.hupu.com/bbs/${s.post.tid}.html"
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TITLE, s.post.title)
-                            putExtra(Intent.EXTRA_TEXT, "${s.post.title}\n$url")
+                    GlassIconButton(
+                        icon = Icons.Default.Share,
+                        contentDescription = "分享",
+                        onClick = {
+                            val url = "https://m.hupu.com/bbs/${s.post.tid}.html"
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TITLE, s.post.title)
+                                putExtra(Intent.EXTRA_TEXT, "${s.post.title}\n$url")
+                            }
+                            context.startActivity(Intent.createChooser(intent, "分享到"))
                         }
-                        context.startActivity(Intent.createChooser(intent, "分享到"))
-                    }) {
-                        Icon(Icons.Default.Share, contentDescription = "分享", tint = TextPrimary)
-                    }
+                    )
                 }
             }
-            HorizontalDivider(
-                Modifier.align(Alignment.BottomCenter),
-                thickness = 0.5.dp, color = DividerColor
-            )
         }
         }
     ) { topPadding ->
         Box(Modifier.fillMaxSize()) {
             when (val st = state) {
                 is PostDetailUiState.Loading -> CircularProgressIndicator(
-                    Modifier.align(Alignment.Center), color = HupuRed)
+                    Modifier.align(Alignment.Center))
                 is PostDetailUiState.Error   -> Column(
                     Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -176,13 +190,13 @@ fun PostDetailScreen(
         }
     }
 
-    // ── 原生回复 BottomSheet ──────────────────────────────────────
+    // ── 原生回复 BottomSheet（MIUIX SuperBottomSheet）────────────────
     val successState = state as? PostDetailUiState.Success
-    if (successState?.showReplySheet == true) {
-        ModalBottomSheet(
-            onDismissRequest = vm::dismissReply,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
+    SuperBottomSheet(
+        show = successState?.showReplySheet == true,
+        onDismissRequest = vm::dismissReply
+    ) {
+        if (successState != null) {
             ReplySheet(
                 replyingTo      = successState.replyingTo,
                 content         = successState.replyContent,
@@ -219,7 +233,8 @@ private fun PostContent(
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = contentTopPadding + 8.dp, bottom = 24.dp)
+        contentPadding = PaddingValues(top = contentTopPadding + 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { PostBodyCard(
             post          = s.post,
@@ -230,20 +245,17 @@ private fun PostContent(
             onReplyMain   = if (s.post.fid.isNotEmpty()) vm::startMainPostReply else null
         ) }
         item {
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                shape    = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                color    = CardBg, shadowElevation = 4.dp
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             ) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                Row(Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("全部评论", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     Spacer(Modifier.width(6.dp))
                     Text("${s.post.replies}", fontSize = 14.sp, color = TextTertiary)
                     Spacer(Modifier.weight(1f))
                     if (s.isLoadingSort) {
-                        CircularProgressIndicator(Modifier.size(16.dp), color = HupuRed, strokeWidth = 2.dp)
+                        CircularProgressIndicator(size = 16.dp, strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                     } else {
                         SortChip("正序", s.sortMode == CommentSort.DEFAULT)  { vm.setSort(CommentSort.DEFAULT) }
@@ -297,19 +309,18 @@ private fun PostContent(
         if (s.sortMode != CommentSort.DEFAULT && s.hasMoreDisplayed) {
             item {
                 Box(Modifier.fillMaxWidth().padding(8.dp), Alignment.Center) {
-                    OutlinedButton(
+                    TextButton(
+                        text = "加载更多（还有 ${s.sortedComments.size - s.sortedDisplayCount} 条）",
                         onClick = vm::loadMoreSorted,
-                        colors  = ButtonDefaults.outlinedButtonColors(contentColor = HupuRed)
-                    ) {
-                        Text("加载更多（还有 ${s.sortedComments.size - s.sortedDisplayCount} 条）")
-                    }
+                        colors = ButtonDefaults.textButtonColors(textColor = AccentColor)
+                    )
                 }
             }
         }
         if (s.isLoadingMoreComments && s.sortMode == CommentSort.DEFAULT) {
             item {
                 Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = HupuRed)
+                    CircularProgressIndicator(size = 24.dp)
                 }
             }
         }
@@ -318,15 +329,18 @@ private fun PostContent(
 
 @Composable
 private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+    // 保留自绘文字钮，选中色改 MIUIX 主色 AccentColor
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text(
             label,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = if (selected) HupuRed else TextTertiary
+            color = if (selected) AccentColor else TextTertiary
         )
     }
 }
@@ -342,11 +356,14 @@ private fun PostBodyCard(
     onRecommend: (() -> Unit)? = null,
     onReplyMain: (() -> Unit)? = null
 ) {
-    Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-        shape = RoundedCornerShape(16.dp), color = CardBg, shadowElevation = 4.dp) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.padding(16.dp)) {
             if (post.topicName.isNotEmpty()) {
-                Surface(color = HupuRed.copy(0.08f), shape = RoundedCornerShape(4.dp)) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(HupuRed.copy(0.08f))
+                ) {
                     Text(post.topicName, fontSize = 11.sp, color = HupuRed,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
@@ -387,29 +404,29 @@ private fun PostBodyCard(
                     horizontalArrangement = Arrangement.End
                 ) {
                     if (onCollect != null) {
-                        TextButton(onClick = onCollect) {
-                            Text(
-                                if (isCollected) "已收藏" else "收藏",
-                                fontSize = 13.sp,
-                                color = if (isCollected) TextTertiary else HupuRed,
-                                fontWeight = FontWeight.Medium
+                        TextButton(
+                            text = if (isCollected) "已收藏" else "收藏",
+                            onClick = onCollect,
+                            colors = ButtonDefaults.textButtonColors(
+                                textColor = if (isCollected) TextTertiary else AccentColor
                             )
-                        }
+                        )
                     }
                     if (onRecommend != null) {
-                        TextButton(onClick = onRecommend) {
-                            Text(
-                                if (isRecommended) "已推荐" else "推荐",
-                                fontSize = 13.sp,
-                                color = if (isRecommended) TextTertiary else HupuRed,
-                                fontWeight = FontWeight.Medium
+                        TextButton(
+                            text = if (isRecommended) "已推荐" else "推荐",
+                            onClick = onRecommend,
+                            colors = ButtonDefaults.textButtonColors(
+                                textColor = if (isRecommended) TextTertiary else AccentColor
                             )
-                        }
+                        )
                     }
                     if (onReplyMain != null) {
-                        TextButton(onClick = onReplyMain) {
-                            Text("回复主贴", fontSize = 13.sp, color = HupuRed, fontWeight = FontWeight.Medium)
-                        }
+                        TextButton(
+                            text = "回复主贴",
+                            onClick = onReplyMain,
+                            colors = ButtonDefaults.textButtonColors(textColor = AccentColor)
+                        )
                     }
                 }
             }
@@ -451,9 +468,8 @@ fun CommentCard(
     nestScope: CommentNestScope? = null,
     nestDepth: Int = 0
 ) {
-    Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp), color = CardBg, shadowElevation = 2.dp) {
-        Column(Modifier.padding(12.dp)) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 AsyncImage(model = comment.avatar, contentDescription = null,
                     contentScale = ContentScale.Crop,
@@ -585,7 +601,7 @@ private fun NestedRepliesBlock(
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             if (isLoading) {
                 Box(Modifier.fillMaxWidth().padding(14.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = HupuRed, modifier = Modifier.size(22.dp))
+                    CircularProgressIndicator(size = 22.dp)
                 }
             } else if (replies.isEmpty()) {
                 Text("暂无回复", fontSize = 12.sp, color = TextTertiary,
@@ -1064,9 +1080,12 @@ private fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        color = Color.White,
-                        strokeWidth = 2.dp
+                        size = 22.dp,
+                        strokeWidth = 2.dp,
+                        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                            foregroundColor = Color.White,
+                            backgroundColor = Color.White.copy(alpha = 0.3f)
+                        )
                     )
                 } else {
                     Icon(Icons.Filled.Download, contentDescription = "保存图片",
@@ -1154,7 +1173,12 @@ private fun ReplySheet(
         Spacer(Modifier.height(8.dp))
         // 引用原评论（回复主贴时不显示）
         if (replyingTo != null) {
-            Surface(color = BgGray, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(BgGray)
+            ) {
                 Text(
                     android.text.Html.fromHtml(replyingTo.content, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim(),
                     fontSize = 13.sp, color = TextSecondary,
@@ -1164,18 +1188,14 @@ private fun ReplySheet(
             }
             Spacer(Modifier.height(10.dp))
         }
-        OutlinedTextField(
+        TextField(
             value = content,
             onValueChange = onContentChange,
-            placeholder = { Text("输入回复内容...", color = TextTertiary, fontSize = 14.sp) },
+            label = "输入回复内容...",
+            useLabelAsPlaceholder = true,
             modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
-            shape = RoundedCornerShape(10.dp),
             minLines = 3,
-            enabled = !isSubmitting,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = HupuRed,
-                unfocusedBorderColor = DividerColor
-            )
+            enabled = !isSubmitting
         )
         // 图片缩略图条
         if (images.isNotEmpty()) {
@@ -1199,18 +1219,28 @@ private fun ReplySheet(
                 Icon(Icons.Default.AddPhotoAlternate, contentDescription = "添加图片", tint = TextSecondary)
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text("取消", color = TextSecondary)
-            }
+            TextButton(
+                text = "取消",
+                onClick = onDismiss,
+                enabled = !isSubmitting,
+                colors = ButtonDefaults.textButtonColors(textColor = TextSecondary)
+            )
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = onSubmit,
                 enabled = canSubmit,
-                colors = ButtonDefaults.buttonColors(containerColor = HupuRed),
-                shape = RoundedCornerShape(20.dp)
+                modifier = Modifier.height(48.dp),
+                cornerRadius = 24.dp,
+                colors = ButtonDefaults.buttonColorsPrimary()
             ) {
                 if (isSubmitting || hasUploading) {
-                    CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        size = 16.dp, strokeWidth = 2.dp,
+                        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                            foregroundColor = Color.White,
+                            backgroundColor = Color.White.copy(alpha = 0.3f)
+                        )
+                    )
                 } else {
                     Text("提交", color = Color.White)
                 }
@@ -1238,7 +1268,13 @@ private fun ReplyImageThumbnail(item: ImageItem, onRemove: () -> Unit) {
                 modifier         = Modifier.fillMaxSize().background(Color.Black.copy(0.45f)),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    size = 24.dp, strokeWidth = 2.dp,
+                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                        foregroundColor = Color.White,
+                        backgroundColor = Color.White.copy(alpha = 0.3f)
+                    )
+                )
             }
             ImageItem.Status.Error -> Box(
                 modifier         = Modifier.fillMaxSize().background(Color(0xAAFF0000)),

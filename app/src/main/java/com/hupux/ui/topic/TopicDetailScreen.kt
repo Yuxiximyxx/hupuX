@@ -1,7 +1,6 @@
 package com.hupux.ui.topic
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -9,14 +8,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,9 +19,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.hupux.data.model.Post
+import com.hupux.ui.components.GlassIconButton
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
 
 @Composable
 fun TopicDetailScreen(
@@ -39,34 +38,30 @@ fun TopicDetailScreen(
     LaunchedEffect(tagId) { vm.init(tagId) }
     val state by vm.state.collectAsState()
 
-    val headerBg = remember(state.info?.bannerRgb) {
-        runCatching {
-            android.graphics.Color.parseColor(
-                state.info?.bannerRgb?.takeIf { it.isNotBlank() } ?: "#EA0E20"
-            ).let { Color(it) }
-        }.getOrDefault(HupuRed)
-    }
-    val onHeader = TextPrimary   // 顶栏改白底后不再取专区主色，文字统一用主文字色
+    val onHeader = TextPrimary   // 顶栏不再取话题主色，文字统一用主文字色
 
     HazeTopBarScaffold(
         modifier = Modifier.background(AppBg),
         topBar = { barModifier ->
-        // ── Header ────────────────────────────────────────────────
-        Box(barModifier.statusBarsPadding()) {
+        // ── Header：渐进模糊带 + 玻璃返回钮 ──────────────────────
+        Box(barModifier.hazeBar().statusBarsPadding()) {
             Column {
                 Row(
-                    Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+                    Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = onHeader)
-                    }
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "返回",
+                        onClick = onBack
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Text(state.info?.name?.takeIf { it.isNotBlank() } ?: tagName,
                         fontSize = 17.sp, fontWeight = FontWeight.Bold, color = onHeader,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(
-                    Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp),
+                    Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val banner = state.info?.banner
@@ -74,7 +69,7 @@ fun TopicDetailScreen(
                         AsyncImage(model = banner, contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(52.dp).clip(CircleShape)
-                                .background(Color.White.copy(0.2f)))
+                                .background(BgGray))
                         Spacer(Modifier.width(14.dp))
                     }
                     Column {
@@ -100,7 +95,7 @@ fun TopicDetailScreen(
         Box(Modifier.fillMaxSize()) {
             when {
                 state.isLoading -> CircularProgressIndicator(
-                    Modifier.align(Alignment.Center), color = HupuRed)
+                    Modifier.align(Alignment.Center))
                 state.error != null -> Column(
                     Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -110,7 +105,11 @@ fun TopicDetailScreen(
                     PillButton("重试", onClick = vm::load)
                 }
                 else -> LazyColumn(Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = topPadding + 8.dp, bottom = 16.dp)) {
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp,
+                        top = topPadding + 8.dp, bottom = 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(state.posts, key = { _, post -> post.tid }) { index, post ->
                         if (index == state.posts.size - 3 && state.nextPage != null)
                             LaunchedEffect(state.nextPage) { vm.loadMore() }
@@ -119,7 +118,7 @@ fun TopicDetailScreen(
                     if (state.isLoadingMore) {
                         item {
                             Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                                CircularProgressIndicator(Modifier.size(24.dp), color = HupuRed)
+                                CircularProgressIndicator(size = 24.dp)
                             }
                         }
                     }
@@ -131,16 +130,12 @@ fun TopicDetailScreen(
 
 @Composable
 private fun TopicPostCard(post: Post, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 5.dp)
-            .clickable(onClick = onClick),
-        shape           = RoundedCornerShape(16.dp),
-        color           = CardBg,
-        shadowElevation = 4.dp
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        onClick = onClick
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 if (post.username.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,7 +154,7 @@ private fun TopicPostCard(post: Post, onClick: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (post.isVideo) {
-                        Surface(color = AppBg, shape = RoundedCornerShape(4.dp)) {
+                        Box(Modifier.background(BgGray, RoundedCornerShape(4.dp))) {
                             Text("视频", fontSize = 10.sp, color = TextTertiary,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                         }
