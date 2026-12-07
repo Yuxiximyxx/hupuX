@@ -3,32 +3,29 @@ package com.hupux.ui.navigation
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
-import dev.chrisbanes.haze.HazeState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
+import com.hupux.ui.components.dock.FloatingDockTab
+import com.hupux.ui.components.dock.FloatingGlassBar
 import com.hupux.ui.profile.UserFavoriteListScreen
 import com.hupux.ui.home.HomeScreen
 import com.hupux.ui.post.PostDetailScreen
@@ -49,6 +46,7 @@ import com.hupux.ui.theme.*
 import com.hupux.ui.topic.TopicDetailScreen
 import com.hupux.ui.zone.ZoneDetailScreen
 import com.hupux.ui.zone.ZoneListScreen
+import top.yukonga.miuix.kmp.basic.Scaffold
 
 private data class NavItem(
     val route: String,
@@ -71,6 +69,7 @@ fun AppNavigation() {
     val backStack     by navController.currentBackStackEntryAsState()
     val currentRoute  = backStack?.destination?.route
     val showBottomBar = navItems.any { it.route == currentRoute }
+    val selectedIndex = navItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
 
     // 双击同一 tab 时递增，触发对应页面滚到顶部
     var homeScrollTrigger by remember { mutableStateOf(0) }
@@ -96,96 +95,32 @@ fun AppNavigation() {
         }
     }
 
-    // 毛玻璃：内容整体作为模糊源，底栏作为浮在其上的 haze child。
-    // 底栏高度量出来往下传，供各 tab 的列表补底部 contentPadding——内容要真的
-    // 滚到栏下面，毛玻璃才有东西可模糊。
-    val hazeState = remember { HazeState() }
-    var bottomBarHeight by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
+    // 悬浮底栏的采样源（Kyant LayerBackdrop）：只录页面内容这一层，
+    // 底栏本身在录制层之外，采样不含任何玻璃层（规范 §6.2 红线）。
+    val barBackdrop = rememberLayerBackdrop()
+    // 有底栏时内容底部留白 = 导航 inset + 112dp（栏高 68 + 距底 16 + 呼吸 28，规范 §3）
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dockBottomInset = if (showBottomBar) navBottom + 112.dp else 0.dp
 
     CompositionLocalProvider(
-        LocalHazeState provides hazeState,
-        LocalBottomBarHeight provides if (showBottomBar) bottomBarHeight else 0.dp
+        LocalBottomBarHeight provides dockBottomInset
     ) {
     Scaffold(
         containerColor = AppBg,
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            if (showBottomBar) {
-                // 白底导航栏：只用顶部分割线分层，选中态靠红色图标+文字，不再用整块红背景和白胶囊
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } }
-                        .hazeBar()
-                ) {
-                    HorizontalDivider(thickness = 0.5.dp, color = DividerColor)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        navItems.forEach { item ->
-                            val selected = currentRoute == item.route
-                            val navigate = {
-                                if (currentRoute == item.route) {
-                                    // 已在此 tab：触发滚顶
-                                    when (item.route) {
-                                        "home"      -> homeScrollTrigger++
-                                        "zone_list" -> zoneScrollTrigger++
-                                        "score"     -> scoreScrollTrigger++
-                                    }
-                                } else {
-                                    navController.navigate(item.route) {
-                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState    = true
-                                    }
-                                }
-                            }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable(onClick = navigate)
-                                    .padding(vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    if (selected) item.selectedIcon else item.unselectedIcon,
-                                    contentDescription = item.label,
-                                    tint     = if (selected) HupuRed else TextSecondary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    item.label,
-                                    fontSize   = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    color      = if (selected) HupuRed else TextSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
+        contentWindowInsets = WindowInsets(0)
+    ) { _ ->
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(barBackdrop)
+            ) {
         NavHost(
             navController    = navController,
             startDestination = "home",
             // 刻意不吃 innerPadding 的底部：内容铺满、滚到底栏下面去，
             // 底部留白改由各列表用 LocalBottomBarHeight 自己补
-            modifier         = Modifier
-                .padding(top = innerPadding.calculateTopPadding())
-                .fillMaxSize()
-                // 只在有底栏时才挂模糊源：HazeNode.draw() 是**无条件**每帧把整块内容
-                // 录进 GraphicsLayer 的，有没有 hazeChild 都录。没底栏的页面（帖子详情、
-                // 搜索、设置…）挂着纯属白烧性能，帖子详情里那个带几十张动图的 WebView
-                // 还会因此一直闪。
-                .then(if (showBottomBar) Modifier.hazeSource() else Modifier)
+            modifier         = Modifier.fillMaxSize()
         ) {
             composable("home") {
                 HomeScreen(
@@ -376,6 +311,38 @@ fun AppNavigation() {
                     tid        = back.arguments!!.getString("tid") ?: "",
                     onBack     = { navController.popBackStack() },
                     onOpenUser = { puid -> navController.navigate("user_space/$puid") }
+                )
+            }
+        }
+
+            }
+            if (showBottomBar) {
+                FloatingGlassBar(
+                    backdrop = barBackdrop,
+                    items = navItems.map {
+                        FloatingDockTab(icon = it.unselectedIcon, iconSelected = it.selectedIcon, label = it.label)
+                    },
+                    selectedIndex = selectedIndex,
+                    onSelect = { index ->
+                        val item = navItems[index]
+                        if (currentRoute == item.route) {
+                            // 已在此 tab：触发滚顶
+                            when (item.route) {
+                                "home"      -> homeScrollTrigger++
+                                "zone_list" -> zoneScrollTrigger++
+                                "score"     -> scoreScrollTrigger++
+                            }
+                        } else {
+                            navController.navigate(item.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState    = true
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
                 )
             }
         }

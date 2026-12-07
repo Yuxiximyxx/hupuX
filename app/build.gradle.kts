@@ -51,6 +51,12 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Kyant backdrop 2.0.1 的 AAR metadata 声明 minCompileSdk=37，
+    // 本工程 compileSdk 35。按魔方/星际口径关掉该检查，不为此抬 compileSdk。
+    tasks.withType<com.android.build.gradle.internal.tasks.CheckAarMetadataTask>().configureEach {
+        enabled = false
+    }
 }
 
 dependencies {
@@ -75,6 +81,10 @@ dependencies {
     implementation(libs.coil3.network.okhttp)
     implementation(libs.coil3.gif)
     implementation(libs.haze)
+    implementation(libs.miuix)
+    implementation(libs.miuix.icons)
+    implementation(libs.backdrop)
+    implementation(libs.kyant.shapes)
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

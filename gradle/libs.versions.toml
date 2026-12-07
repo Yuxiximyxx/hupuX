@@ -3,7 +3,7 @@ agp = "8.11.1"
 kotlin = "2.2.21"
 coreKtx = "1.13.1"
 activityCompose = "1.9.3"
-composeBom = "2024.10.01"
+composeBom = "2025.09.01"
 navigationCompose = "2.8.3"
 hilt = "2.52"
 hiltNavigationCompose = "1.2.0"
@@ -14,9 +14,12 @@ jsoup = "1.18.1"
 gson = "2.11.0"
 coil = "2.7.0"
 coil3 = "3.0.4"
-# Haze 毛玻璃。1.1.1 是最后一个用 Kotlin 2.0.21 编译的版本，正好对上本项目；
-# 1.2.0 起改用 Kotlin 2.1.0，会报「compiled with an incompatible version of Kotlin」
-haze = "1.1.1"
+# Haze 毛玻璃（顶栏渐进模糊，规范 §6.6）。1.7.3 对齐 Kotlin 2.2 / Compose 1.9
+haze = "1.7.3"
+# MIUIX 真组件（与魔方/星际同版口径）+ Kyant 液态玻璃（规范 §3 药丸配方）
+miuix = "0.8.8"
+backdrop = "2.0.1"
+kyantShapes = "1.2.1"
 coroutines = "1.8.1"
 composeMultiplatform = "1.9.1"
 koin = "3.5.6"
@@ -63,6 +66,10 @@ coil3-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref
 coil3-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil3" }
 coil3-gif = { group = "io.coil-kt.coil3", name = "coil-gif", version.ref = "coil3" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+miuix = { group = "top.yukonga.miuix.kmp", name = "miuix", version.ref = "miuix" }
+miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons", version.ref = "miuix" }
+backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
+kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyantShapes" }
 multiplatform-settings = { group = "com.russhwolf", name = "multiplatform-settings", version.ref = "multiplatformSettings" }
 multiplatform-settings-coroutines = { group = "com.russhwolf", name = "multiplatform-settings-coroutines", version.ref = "multiplatformSettings" }
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
