@@ -43,7 +43,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.tanh
 
 /**
  * 顶栏采样源：页面骨架（脚手架 / HazeScope 骨架）把「内容层」录进
@@ -62,11 +61,13 @@ val LocalTopBarBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
  *   0.85、内阴影与投影随按压进度走药丸同式；薄 veil 保图标对比。
  * - 采样不可达：非采样玻璃质感（§6.2）——半透明磨砂渐变填充 + 高光
  *   描边 + 投影，不做实色圆盘。
- * - 按压与拖拽形变两条路径同族，与魔方 GlassUi / 星际 DragDeformState
- *   同式：press/position 弹簧 (ζ0.5 / k300)，绽放 1+4dp/高×p、方向性
- *   拉伸封顶 4dp/高、tanh(0.05) 阻尼微位移，松手弹簧回弹；位移超
- *   touchSlop 视为拖动不触发点击，无障碍 onClick 语义保留。图标画在
- *   玻璃之上，字形不进透镜。
+ * - 按压与拖拽形变只作用于玻璃底板层：press/position 弹簧
+ *   (ζ0.5 / k300)，绽放 1+4dp/高×p、方向性拉伸封顶 4dp/高，
+ *   松手弹簧回弹；形变锚定钮体中心原地发生、不带位移——图标是
+ *   独立画在玻璃之上的静止层，拖拽全程位置与形状零变化（v1.8.27
+ *   小乐真机反馈后定：玻璃只在图标下面自己拉伸回弹）。位移超
+ *   touchSlop 视为拖动不触发点击，无障碍 onClick 语义保留。
+ *   图标字形不进透镜。
  */
 @Composable
 fun TopBarGlassButton(
@@ -125,11 +126,15 @@ fun TopBarGlassButton(
         Modifier
     }
 
-    // 拖拽形变（与魔方 GlassUi / 星际 DragDeformState 同式，采样路径走
-    // drawBackdrop 的 layerBlock、磨砂路径走 graphicsLayer，读同一份
-    // 状态、同一组公式）：整体绽放 1 + 4dp/高 × p；沿拖动主导方向的
-    // 方向性拉伸、封顶 4dp/高；微位移走 tanh(0.05) 阻尼、封顶 6dp。
-    // 形变不要求位移（§6.5），图标层不参与、画在玻璃之上。
+    // 拖拽形变（只喂玻璃底板层：采样路径走 drawBackdrop 的
+    // layerBlock、磨砂路径走 graphicsLayer，读同一份状态、同一组
+    // 公式）：整体绽放 1 + 4dp/高 × p；沿拖动主导方向的方向性
+    // 拉伸、封顶 4dp/高。变换锚定钮体中心（GraphicsLayer 默认
+    // transformOrigin 居中）、**不带任何位移**：v1.8.25 的 tanh
+    // 阻尼微位移会让玻璃体整体漂移、图标在玻璃里相对滑动，小乐
+    // 真机点名图标必须保持不动——形变改为原地拉伸/绽放，玻璃
+    // 在静止图标下面自己形变回弹。图标层不参与本变换（见下方
+    // 独立静止层）。
     val deform: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
         val p = press.value
         val o = drag.value
@@ -146,8 +151,6 @@ fun TopBarGlassButton(
             scaleY = bloom + stretch
             scaleX = bloom - stretch * 0.5f
         }
-        translationX = tanh(o.x * 0.05f) * 6.dp.toPx()
-        translationY = tanh(o.y * 0.05f) * 6.dp.toPx()
     }
 
     Box(
@@ -229,11 +232,20 @@ fun TopBarGlassButton(
                     .clip(CircleShape)
             )
         }
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) tint else tint.copy(alpha = 0.4f),
-            modifier = Modifier.size(24.dp)
-        )
+        // ── 图标静止层：独立于玻璃底板单独成层，不挂任何读
+        // press/drag 状态的变换——拖拽全程图标位置与形状零
+        // 变化，玻璃只在它下面拉伸回弹（v1.8.27 定版分层，
+        // 与悬浮底栏「可见行画在药丸之上」同一原则）。
+        Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) tint else tint.copy(alpha = 0.4f),
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
