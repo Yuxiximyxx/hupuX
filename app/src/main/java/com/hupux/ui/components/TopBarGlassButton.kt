@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -102,10 +103,13 @@ fun TopBarGlassButton(
                     val dy = change.position.y - down.position.y
                     if (dx * dx + dy * dy > slop * slop) dragged = true
                     scope.launch { drag.snapTo(Offset(dx, dy)) }
-                    // 抬起/取消判定（CMP 通用层写法，不用 changedToUp* 扩展）
-                    if (!change.pressed && change.previousPressed) {
+                    // 抬起/取消判定：changedToUp 为正常抬起；其余
+                    // 「按下→未按下」跃迁（取消/被父层接管）不触发点击
+                    if (change.changedToUp()) {
                         released = true
-                        if (change.isCanceled) canceled = true
+                    } else if (!change.pressed && change.previousPressed) {
+                        released = true
+                        canceled = true
                     }
                 }
                 scope.launch {
@@ -129,9 +133,11 @@ fun TopBarGlassButton(
     val deform: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
         val p = press.value
         val o = drag.value
-        val hDp = size.height.coerceAtLeast(1).toDp()
+        // CMP 的 GraphicsLayerScope.size 是 Float 像素的 Size
+        val hPx = size.height.coerceAtLeast(1f)
+        val hDp = hPx.toDp()
         val bloom = 1f + (4.dp / hDp) * p
-        val stretch = (max(abs(o.x), abs(o.y)) / size.height.coerceAtLeast(1))
+        val stretch = (max(abs(o.x), abs(o.y)) / hPx)
             .coerceIn(0f, 1f) * (4.dp / hDp) * p
         if (abs(o.x) >= abs(o.y)) {
             scaleX = bloom + stretch
