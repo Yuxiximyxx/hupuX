@@ -5,6 +5,7 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.hupux.data.CookieStorage
 import com.hupux.data.local.CookiePreferences
+import com.hupux.data.local.HomeZonePrefs
 import com.hupux.data.local.MatchTagPrefs
 import com.hupux.data.local.ResilientSqliteCallback
 import com.hupux.data.repository.FollowedZonesRepository
@@ -19,6 +20,7 @@ import com.hupux.data.scraper.HupuDesktopScraper
 import com.hupux.data.scraper.HupuMatchScraper
 import com.hupux.data.scraper.HupuImageUploader
 import com.hupux.data.scraper.HupuScraper
+import com.hupux.ui.home.HomeCustomizeViewModel
 import com.hupux.ui.home.HomeViewModel
 import com.hupux.ui.post.PostDetailViewModel
 import com.hupux.ui.profile.LoginWebViewViewModel
@@ -77,6 +79,7 @@ val appModule = module {
     // ── Cookie ────────────────────────────────────────────────────────────────
     single<CookiePreferences> { CookiePreferences(androidContext()) }
     single { MatchTagPrefs(androidContext()) }
+    single { HomeZonePrefs(androidContext()) }
     single<CookieStorage>     { get<CookiePreferences>() }
 
     // ── Scrapers ──────────────────────────────────────────────────────────────
@@ -95,7 +98,8 @@ val appModule = module {
     single { PostRepository(get(), get(), get<CookiePreferences>(), get()) }
 
     // ── ViewModels ────────────────────────────────────────────────────────────
-    viewModel { HomeViewModel(get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get()) }
+    viewModel { HomeCustomizeViewModel(get(), get(), get()) }
     viewModel { PostDetailViewModel(get(), get<CookiePreferences>()) }
     viewModel { LoginWebViewViewModel(get<CookiePreferences>()) }
     viewModel { MessageViewModel(get()) }

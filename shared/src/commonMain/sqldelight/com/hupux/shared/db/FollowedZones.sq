@@ -20,3 +20,6 @@ VALUES (:topicId, :topicName, :topicLogo, :followedAt);
 
 deleteById:
 DELETE FROM followed_zones WHERE topicId = :topicId;
+
+deleteAll:
+DELETE FROM followed_zones;

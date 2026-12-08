@@ -10,13 +10,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +42,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -47,6 +51,7 @@ fun HomeScreen(
     onPostClick: (String) -> Unit,
     onTopicClick: (Long, String) -> Unit = { _, _ -> },
     onSearchClick: () -> Unit = {},
+    onCustomizeClick: () -> Unit = {},
     scrollToTopTrigger: Int = 0,
     vm: HomeViewModel = koinViewModel()
 ) {
@@ -54,20 +59,29 @@ fun HomeScreen(
 
     val recommendListState = rememberLazyListState()
     val hotListState       = rememberLazyListState()
+    // 每个专区标签一份列表状态，切走再切回不丢滚动位置
+    val zoneListStates = remember { mutableStateMapOf<Int, LazyListState>() }
+    fun zoneListState(topicId: Int): LazyListState =
+        zoneListStates.getOrPut(topicId) { LazyListState() }
+
+    val currentListState: LazyListState = when {
+        state.selectedTab == 0 -> recommendListState
+        state.selectedTab == 1 -> hotListState
+        else -> state.selectedZone?.let { zoneListState(it.topicId) } ?: recommendListState
+    }
 
     // 当前 tab 对应的列表滚动到顶附近时才显示 header
-    val headerVisible by remember {
+    val headerVisible by remember(currentListState) {
         derivedStateOf {
-            val listState = if (state.selectedTab == 0) recommendListState else hotListState
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 150
+            currentListState.firstVisibleItemIndex == 0 &&
+                currentListState.firstVisibleItemScrollOffset < 150
         }
     }
 
     // 触发器递增时滚到当前分页面顶部
     LaunchedEffect(scrollToTopTrigger) {
         if (scrollToTopTrigger > 0) {
-            if (state.selectedTab == 0) recommendListState.animateScrollToItem(0)
-            else hotListState.animateScrollToItem(0)
+            currentListState.animateScrollToItem(0)
         }
     }
 
@@ -114,8 +128,13 @@ fun HomeScreen(
                             .background(BgGray))
                     }
 
-                    // Plastic tabs
-                    PlasticTabRow(state.selectedTab, vm::selectTab)
+                    // 标签行：推荐/热榜固定，其后是用户所选专区，末尾编辑入口
+                    HomeTabRow(
+                        zoneNames        = state.zoneTabs.map { it.topicName },
+                        selectedIndex    = state.selectedTab,
+                        onSelect         = vm::selectTab,
+                        onCustomizeClick = onCustomizeClick
+                    )
                     Spacer(Modifier.height(12.dp))
                 }
             }
@@ -124,9 +143,9 @@ fun HomeScreen(
         // ── Feed ─────────────────────────────────────────────────
         Box(Modifier.fillMaxSize().hazeSource()) {
             when {
-                state.isLoading -> CircularProgressIndicator(
+                state.selectedTab == 0 && state.isLoading -> CircularProgressIndicator(
                     Modifier.align(Alignment.Center))
-                state.error != null -> Column(
+                state.selectedTab == 0 && state.error != null -> Column(
                     Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -155,6 +174,20 @@ fun HomeScreen(
                     onTopicClick = onTopicClick,
                     listState   = hotListState
                 )
+                else -> {
+                    val zone = state.selectedZone
+                    if (zone == null) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    } else {
+                        ZoneFeedList(
+                            feed       = state.zoneFeeds[zone.topicId],
+                            listState  = zoneListState(zone.topicId),
+                            onLoadMore = { vm.loadMoreZone(zone.topicId) },
+                            onRetry    = { vm.retryZoneFeed(zone.topicId) },
+                            onPostClick = onPostClick
+                        )
+                    }
+                }
             }
         }
     }
@@ -225,44 +258,83 @@ private fun NewsBanner(posts: List<Post>, onPostClick: (String) -> Unit) {
     Spacer(Modifier.height(12.dp))
 }
 
-// ─── Plastic tab row ──────────────────────────────────────────────────────────
+// ─── Tab row ──────────────────────────────────────────────────────────────
+// 「推荐」「热榜」固定保留，其后是用户所选专区（来自关注集），末尾是自定义入口。
+// 标签数量不定，整行横向滚动；选中标签自动滚进可见区。
 
 @Composable
-private fun PlasticTabRow(selectedIndex: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("推荐", "热榜")
-    // 下划线式 Tab：不再用大面积色块胶囊，选中态靠强调色文字 + 3dp 指示条
-    Row(
+private fun HomeTabRow(
+    zoneNames: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onCustomizeClick: () -> Unit
+) {
+    val labels = listOf("推荐", "热榜") + zoneNames
+    val rowState = rememberLazyListState()
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex in labels.indices) rowState.animateScrollToItem(selectedIndex)
+    }
+    LazyRow(
+        state = rowState,
         // 首个标签文字落在 16dp 内容边距线上（4 + 标签内边距 12）
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.Start
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        labels.forEachIndexed { i, label ->
-            val sel = i == selectedIndex
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+        itemsIndexed(labels, key = { i, label -> "$i-$label" }) { i, label ->
+            HomeTabItem(label = label, selected = i == selectedIndex) { onSelect(i) }
+        }
+        item {
+            // 自定义入口：标签行末尾的胶囊小钮，进专区勾选页
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(start = 4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(BgGray)
+                    .clickable(onClick = onCustomizeClick)
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
-                Text(
-                    label,
-                    fontSize   = 15.sp,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    color      = if (sel) AccentColor else TextSecondary
+                Icon(
+                    Icons.Outlined.Tune,
+                    contentDescription = "自定义首页",
+                    tint = TextSecondary,
+                    modifier = Modifier.size(15.dp)
                 )
-                Spacer(Modifier.height(5.dp))
-                Box(
-                    Modifier
-                        .width(20.dp)
-                        .height(3.dp)
-                        .background(
-                            if (sel) AccentColor else Color.Transparent,
-                            RoundedCornerShape(2.dp)
-                        )
-                )
+                Spacer(Modifier.width(4.dp))
+                Text("编辑", fontSize = 13.sp, color = TextSecondary)
             }
         }
+    }
+}
+
+/** 下划线式 Tab：不用大面积色块胶囊，选中态靠强调色文字 + 3dp 指示条 */
+@Composable
+private fun HomeTabItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Text(
+            label,
+            fontSize   = 15.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color      = if (selected) AccentColor else TextSecondary,
+            maxLines   = 1
+        )
+        Spacer(Modifier.height(5.dp))
+        Box(
+            Modifier
+                .width(20.dp)
+                .height(3.dp)
+                .background(
+                    if (selected) AccentColor else Color.Transparent,
+                    RoundedCornerShape(2.dp)
+                )
+        )
     }
 }
 
@@ -295,6 +367,55 @@ private fun HotFeed(
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.tagId }) { item ->
                 HotItemCard(item, onClick = { onTopicClick(item.tagId, item.tagName) })
+            }
+        }
+    }
+}
+
+// ─── Zone feed（专区标签的帖流，分页/空态与专区详情页同口径）─────────────────
+
+@Composable
+private fun ZoneFeedList(
+    feed: ZoneFeedState?,
+    listState: LazyListState,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+    onPostClick: (String) -> Unit
+) {
+    when {
+        feed == null || feed.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        feed.error != null -> Column(
+            Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally
+        ) {
+            Text(feed.error, color = HupuRed)
+            Spacer(Modifier.height(12.dp))
+            PillButton("重试", onClick = onRetry)
+        }
+        feed.posts.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+            Text("暂无帖子", fontSize = 14.sp, color = TextTertiary)
+        }
+        else -> LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp,
+                top = 12.dp, bottom = LocalBottomBarHeight.current
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            itemsIndexed(feed.posts, key = { _, post -> post.tid }) { index, post ->
+                if (index == feed.posts.size - 3 && feed.nextCursor != null)
+                    LaunchedEffect(feed.nextCursor) { onLoadMore() }
+                PostCard(post = post, onClick = { onPostClick(post.tid) })
+            }
+            if (feed.isLoadingMore) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
+                        CircularProgressIndicator(size = 24.dp)
+                    }
+                }
             }
         }
     }

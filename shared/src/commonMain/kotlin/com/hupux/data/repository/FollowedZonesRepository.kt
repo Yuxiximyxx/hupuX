@@ -34,6 +34,26 @@ class FollowedZonesRepository(private val db: HupuDatabase) {
         db.followedZonesQueries.isFollowed(topicId.toLong()).executeAsOne()
     }
 
+    /**
+     * 整表替换为给定专区集（首页自定义的首次预置 / 恢复默认用）。
+     * followedAt 按列表顺序递增，列表第一个是最早关注的；
+     * 调用方展示时按 followedAt 升序即为列表顺序。
+     */
+    suspend fun replaceAll(zones: List<Zone>) {
+        withContext(ioDispatcher) {
+            db.followedZonesQueries.deleteAll()
+            val base = nowMillis()
+            zones.forEachIndexed { index, zone ->
+                db.followedZonesQueries.insert(
+                    topicId    = zone.topicId.toLong(),
+                    topicName  = zone.topicName,
+                    topicLogo  = zone.topicLogo,
+                    followedAt = base + index
+                )
+            }
+        }
+    }
+
     suspend fun toggle(zone: Zone) {
         if (isFollowed(zone.topicId)) {
             withContext(ioDispatcher) {

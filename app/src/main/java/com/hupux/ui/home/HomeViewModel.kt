@@ -2,160 +2,189 @@ package com.hupux.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hupux.data.local.FollowedZoneEntity
+import com.hupux.data.local.HomeZonePrefs
 import com.hupux.data.model.HotItem
 import com.hupux.data.model.Post
 import com.hupux.data.repository.FollowedZonesRepository
 import com.hupux.data.repository.HomeRepository
 import com.hupux.data.repository.ZoneRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+/** 单个专区标签的帖流状态（分页/刷新逻辑与专区详情页同口径：cursor 翻页、tid 去重）。 */
+data class ZoneFeedState(
+    val posts:         List<Post> = emptyList(),
+    val nextCursor:    String?     = null,
+    val isLoading:     Boolean     = false,
+    val isLoadingMore: Boolean     = false,
+    val error:         String?     = null,
+    val loaded:        Boolean     = false
+)
+
 data class HomeUiState(
-    val recommendPosts:      List<Post>       = emptyList(),
-    val bannerPosts:         List<Post>       = emptyList(),
-    val hotItems:            List<HotItem>    = emptyList(),
-    val followedPool:        List<Post>       = emptyList(),
-    val followDisplayCount:  Int              = 10,
-    val followZoneCursors:   Map<Int, String> = emptyMap(),
-    val selectedTab:         Int              = 0,
-    val isLoading:           Boolean          = true,
-    val isLoadingHot:        Boolean          = false,
-    val hotError:            String?          = null,
-    val isLoadingFollow:     Boolean          = false,
-    val isLoadingMoreFollow: Boolean          = false,
-    val error:               String?          = null
+    val recommendPosts: List<Post>                    = emptyList(),
+    val bannerPosts:    List<Post>                    = emptyList(),
+    val hotItems:       List<HotItem>                 = emptyList(),
+    /** 首页专区标签 = 关注的专区（与发现页同一份数据），按关注时间升序 */
+    val zoneTabs:       List<FollowedZoneEntity>      = emptyList(),
+    val zoneFeeds:      Map<Int, ZoneFeedState>       = emptyMap(),
+    /** 0 = 推荐，1 = 热榜，>=2 → zoneTabs[selectedTab - 2] */
+    val selectedTab:    Int                           = 0,
+    val isLoading:      Boolean                       = true,
+    val isLoadingHot:   Boolean                       = false,
+    val hotError:       String?                       = null,
+    val error:          String?                       = null
 ) {
-    val followedPosts: List<Post> get() = followedPool.take(followDisplayCount)
-    val followHasMore: Boolean    get() = followDisplayCount < followedPool.size || followZoneCursors.isNotEmpty()
+    val selectedZone: FollowedZoneEntity? get() = zoneTabs.getOrNull(selectedTab - 2)
 }
 
 class HomeViewModel constructor(
     private val homeRepo:     HomeRepository,
     private val zoneRepo:     ZoneRepository,
-    private val followedRepo: FollowedZonesRepository
+    private val followedRepo: FollowedZonesRepository,
+    private val homeZonePrefs: HomeZonePrefs
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeUiState())
     val state = _state.asStateFlow()
 
-    // Expose followed zones count so the tab can show a badge
-    val followedCount = followedRepo.getAll()
-        .map { it.size }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
     init {
         loadRecommend()
+        observeZoneTabs()
+        seedZoneTabsIfNeeded()
+    }
+
+    /** 关注集变化（自定义页/发现页增删）实时同步到标签行；选中索引越界时回推荐。 */
+    private fun observeZoneTabs() {
+        viewModelScope.launch {
+            followedRepo.getAll().collect { entities ->
+                // repo 按 followedAt 倒序（最新关注在前）；标签行按关注先后正序展示
+                val tabs = entities.reversed()
+                _state.update { s ->
+                    s.copy(
+                        zoneTabs    = tabs,
+                        selectedTab = if (s.selectedTab > tabs.size + 1) 0 else s.selectedTab
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 首次启动预置电竞默认集：仅当从未预置过、且关注集为空（新装或从未关注过）时写入。
+     * 已有关注的老用户只打标记、数据不动；用户日后主动清空也不会再被预置。
+     */
+    private fun seedZoneTabsIfNeeded() {
+        if (homeZonePrefs.seeded) return
+        viewModelScope.launch {
+            if (followedRepo.getAll().first().isEmpty()) {
+                val categories = runCatching { zoneRepo.getZoneList() }.getOrNull().orEmpty()
+                followedRepo.replaceAll(HomeZoneDefaults.pick(categories))
+            }
+            homeZonePrefs.markSeeded()
+        }
     }
 
     fun loadRecommend() {
         viewModelScope.launch {
-            _state.value = HomeUiState(isLoading = true)
+            _state.update { it.copy(isLoading = true, error = null) }
             runCatching { homeRepo.getPosts() }
                 .onSuccess { posts ->
                     val banner = posts.filter { it.images.isNotEmpty() }.shuffled().take(5)
-                    _state.value = HomeUiState(
-                        recommendPosts = posts,
-                        bannerPosts    = banner,
-                        isLoading      = false
-                    )
+                    _state.update {
+                        it.copy(recommendPosts = posts, bannerPosts = banner, isLoading = false)
+                    }
                 }
-                .onFailure {
-                    _state.value = HomeUiState(isLoading = false, error = it.message ?: "加载失败")
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(isLoading = false, error = e.message ?: "加载失败")
+                    }
                 }
         }
     }
 
     fun selectTab(index: Int) {
-        _state.value = _state.value.copy(selectedTab = index)
-        if (index == 1 && _state.value.hotItems.isEmpty()) loadHot()
+        _state.update { it.copy(selectedTab = index) }
+        when {
+            index == 1 && _state.value.hotItems.isEmpty() -> loadHot()
+            index >= 2 -> _state.value.zoneTabs.getOrNull(index - 2)
+                ?.let { loadZoneFeed(it.topicId) }
+        }
     }
 
     fun loadHot() {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoadingHot = true, hotError = null)
+            _state.update { it.copy(isLoadingHot = true, hotError = null) }
             runCatching { homeRepo.getHotItems() }
                 .onSuccess { items ->
-                    _state.value = _state.value.copy(hotItems = items, isLoadingHot = false)
+                    _state.update { it.copy(hotItems = items, isLoadingHot = false) }
+                }
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(isLoadingHot = false, hotError = e.message ?: "加载失败")
+                    }
+                }
+        }
+    }
+
+    // ── 专区标签帖流 ──────────────────────────────────────────────────────
+
+    fun loadZoneFeed(topicId: Int) {
+        val cur = _state.value.zoneFeeds[topicId]
+        if (cur != null && (cur.isLoading || cur.loaded)) return
+        _state.update {
+            it.copy(zoneFeeds = it.zoneFeeds + (topicId to ZoneFeedState(isLoading = true)))
+        }
+        viewModelScope.launch {
+            runCatching { zoneRepo.getZonePosts(topicId) }
+                .onSuccess { page ->
+                    _state.update { s ->
+                        s.copy(zoneFeeds = s.zoneFeeds + (topicId to ZoneFeedState(
+                            posts = page.posts, nextCursor = page.nextCursor, loaded = true)))
+                    }
+                }
+                .onFailure { e ->
+                    _state.update { s ->
+                        s.copy(zoneFeeds = s.zoneFeeds + (topicId to ZoneFeedState(
+                            error = e.message ?: "加载失败")))
+                    }
+                }
+        }
+    }
+
+    fun retryZoneFeed(topicId: Int) {
+        _state.update { it.copy(zoneFeeds = it.zoneFeeds - topicId) }
+        loadZoneFeed(topicId)
+    }
+
+    fun loadMoreZone(topicId: Int) {
+        val feed = _state.value.zoneFeeds[topicId] ?: return
+        val cursor = feed.nextCursor ?: return
+        if (feed.isLoading || feed.isLoadingMore) return
+        _state.update { s ->
+            s.copy(zoneFeeds = s.zoneFeeds + (topicId to feed.copy(isLoadingMore = true)))
+        }
+        viewModelScope.launch {
+            runCatching { zoneRepo.getZonePosts(topicId, cursor) }
+                .onSuccess { page ->
+                    _state.update { s ->
+                        val cur2 = s.zoneFeeds[topicId] ?: return@update s
+                        val seen = cur2.posts.map { it.tid }.toHashSet()
+                        s.copy(zoneFeeds = s.zoneFeeds + (topicId to cur2.copy(
+                            posts         = cur2.posts + page.posts.filter { it.tid !in seen },
+                            nextCursor    = page.nextCursor,
+                            isLoadingMore = false
+                        )))
+                    }
                 }
                 .onFailure {
-                    _state.value = _state.value.copy(
-                        isLoadingHot = false, hotError = it.message ?: "加载失败")
+                    _state.update { s ->
+                        val cur2 = s.zoneFeeds[topicId] ?: return@update s
+                        s.copy(zoneFeeds = s.zoneFeeds + (topicId to
+                            cur2.copy(isLoadingMore = false)))
+                    }
                 }
         }
     }
-
-    fun loadFollowedFeed() {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(isLoadingFollow = true)
-            val zones = followedRepo.getAll().first()
-            if (zones.isEmpty()) {
-                _state.value = _state.value.copy(
-                    followedPool = emptyList(), followZoneCursors = emptyMap(),
-                    followDisplayCount = 10, isLoadingFollow = false
-                )
-                return@launch
-            }
-            val results = zones.map { zone ->
-                async(Dispatchers.IO) {
-                    runCatching { zoneRepo.getZonePosts(zone.topicId) }.getOrNull()
-                        ?.let { page -> Triple(zone.topicId, page.posts.map { it.copy(label = zone.topicName) }, page.nextCursor) }
-                }
-            }.mapNotNull { it.await() }
-
-            val pool    = results.flatMap { it.second }.sortedBy { parseHupuTime(it.time) }
-            val cursors = results.mapNotNull { (id, _, c) -> c?.let { id to it } }.toMap()
-            _state.value = _state.value.copy(
-                followedPool = pool, followZoneCursors = cursors,
-                followDisplayCount = 10, isLoadingFollow = false
-            )
-        }
-    }
-
-    fun loadMoreFollowed() {
-        val s = _state.value
-        if (s.isLoadingMoreFollow) return
-
-        if (s.followDisplayCount < s.followedPool.size) {
-            _state.value = s.copy(followDisplayCount = s.followDisplayCount + 10)
-            return
-        }
-        if (s.followZoneCursors.isEmpty()) return
-
-        _state.value = s.copy(isLoadingMoreFollow = true)
-        viewModelScope.launch {
-            val zones   = followedRepo.getAll().first().associateBy { it.topicId }
-            val cursors = _state.value.followZoneCursors
-
-            val results = cursors.entries.map { (topicId, cursor) ->
-                async(Dispatchers.IO) {
-                    val name = zones[topicId]?.topicName ?: ""
-                    runCatching { zoneRepo.getZonePosts(topicId, cursor) }.getOrNull()
-                        ?.let { page -> Triple(topicId, page.posts.map { it.copy(label = name) }, page.nextCursor) }
-                }
-            }.mapNotNull { it.await() }
-
-            val cur     = _state.value
-            val seen    = cur.followedPool.map { it.tid }.toHashSet()
-            val newPool = (cur.followedPool + results.flatMap { it.second }.filter { it.tid !in seen })
-                .sortedBy { parseHupuTime(it.time) }
-            val newCursors = results.mapNotNull { (id, _, c) -> c?.let { id to it } }.toMap()
-            _state.value = cur.copy(
-                followedPool        = newPool,
-                followDisplayCount  = cur.followDisplayCount + 10,
-                followZoneCursors   = newCursors,
-                isLoadingMoreFollow = false
-            )
-        }
-    }
-}
-
-// 解析虎扑相对时间为秒数（越小越新）
-private fun parseHupuTime(time: String): Long = when {
-    time == "刚刚"         -> 0L
-    time.endsWith("分钟前") -> (time.removeSuffix("分钟前").trim().toLongOrNull() ?: 999L) * 60
-    time.endsWith("小时前") -> (time.removeSuffix("小时前").trim().toLongOrNull() ?: 999L) * 3600
-    time.endsWith("天前")  -> (time.removeSuffix("天前").trim().toLongOrNull() ?: 999L) * 86400
-    else                  -> Long.MAX_VALUE  // 具体日期（很早的帖子）排最后
 }

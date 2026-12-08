@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import com.hupux.ui.components.dock.FloatingDockTab
 import com.hupux.ui.components.dock.FloatingGlassBar
 import com.hupux.ui.profile.UserFavoriteListScreen
+import com.hupux.ui.home.HomeCustomizeScreen
 import com.hupux.ui.home.HomeScreen
 import com.hupux.ui.post.PostDetailScreen
 import com.hupux.ui.profile.LoginWebViewScreen
@@ -129,8 +130,12 @@ fun AppNavigation() {
                         navController.navigate("topic/$tagId/${java.net.URLEncoder.encode(name, "UTF-8")}")
                     },
                     onSearchClick      = { navController.navigate("search") },
+                    onCustomizeClick   = { navController.navigate("home_customize") },
                     scrollToTopTrigger = homeScrollTrigger
                 )
+            }
+            composable("home_customize") {
+                HomeCustomizeScreen(onBack = { navController.popBackStack() })
             }
             composable("zone_list") {
                 ZoneListScreen(
