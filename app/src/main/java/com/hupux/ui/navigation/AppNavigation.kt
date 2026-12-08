@@ -128,7 +128,6 @@ fun AppNavigation() {
                     onTopicClick       = { tagId, name ->
                         navController.navigate("topic/$tagId/${java.net.URLEncoder.encode(name, "UTF-8")}")
                     },
-                    onSettingsClick    = { navController.navigate("settings") },
                     onSearchClick      = { navController.navigate("search") },
                     scrollToTopTrigger = homeScrollTrigger
                 )
@@ -189,7 +188,8 @@ fun AppNavigation() {
                     onRecommendClick   = { uid -> navController.navigate("user_recommend/$uid") },
                     onZoneClick        = { id, name -> navController.navigate("zone/$id/${java.net.URLEncoder.encode(name, "UTF-8")}") },
                     onMessagesClick    = { navController.navigate("messages") },
-                    onFavoritesClick   = { navController.navigate("user_favorites") }
+                    onFavoritesClick   = { navController.navigate("user_favorites") },
+                    onSettingsClick    = { navController.navigate("settings") }
                 )
             }
             composable("user_favorites") {

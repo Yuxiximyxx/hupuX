@@ -15,8 +15,11 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.hupux.data.model.UserReply
 import com.hupux.ui.components.HupuTopBar
+import com.hupux.ui.components.LocalTopBarBackdrop
 import com.hupux.ui.theme.*
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -35,19 +38,23 @@ fun UserReplyListScreen(
     vm: UserReplyListViewModel = koinViewModel()
 ) {
     HazeScope {
+    val topBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(AppBg)) {
         // 内容滚到顶栏下面，顶部留白由列表的 contentPadding 补。
         // hazeSource 挂在内容上（顶栏的兄弟）：Haze 不允许 haze 与 hazeChild
-        // 互为祖先后代，挂到外层 Box 上会直接崩。
+        // 互为祖先后代，挂到外层 Box 上会直接崩；同一层同时录进 Kyant
+        // LayerBackdrop 供顶栏圆钮采样（钮在录制层之外，§6.2）
         UserReplyListBody(
             vm, onPostClick,
-            Modifier.fillMaxSize().hazeSource(),
+            Modifier.fillMaxSize().hazeSource().layerBackdrop(topBackdrop),
             contentTopPadding = hupuTopBarHeight
         )
-        HupuTopBar(
-            title = "我的回帖", onBack = onBack, hazed = true,
-            modifier = Modifier.zIndex(1f)
-        )
+        CompositionLocalProvider(LocalTopBarBackdrop provides topBackdrop) {
+            HupuTopBar(
+                title = "我的回帖", onBack = onBack, hazed = true,
+                modifier = Modifier.zIndex(1f)
+            )
+        }
     }
     }
 }

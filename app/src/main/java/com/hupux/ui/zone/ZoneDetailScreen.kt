@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.model.Post
-import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.TopBarGlassButton
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
 import top.yukonga.miuix.kmp.basic.Card
@@ -45,6 +45,8 @@ fun ZoneDetailScreen(
     val selectedSort = state.selectedTab
 
     val onHeader = TextPrimary   // 顶栏不再取专区主色，文字统一用主文字色
+    // 页底留白（无悬浮底栏）= 导航 inset + 24dp（规范 §2）
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(Modifier.fillMaxSize()) {
     HazeTopBarScaffold(
@@ -58,7 +60,7 @@ fun ZoneDetailScreen(
                     Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GlassIconButton(
+                    TopBarGlassButton(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "返回",
                         onClick = onBack
@@ -100,11 +102,11 @@ fun ZoneDetailScreen(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .height(30.dp)
+                                .height(40.dp)
                                 .defaultMinSize(minWidth = 64.dp)
                                 .background(
                                     if (sel) AccentColor else BgGray,
-                                    RoundedCornerShape(15.dp))
+                                    RoundedCornerShape(20.dp))
                                 .clickable { vm.selectTab(i) }
                                 .padding(horizontal = 16.dp)
                         ) {
@@ -133,7 +135,7 @@ fun ZoneDetailScreen(
                 else -> LazyColumn(Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp, end = 16.dp,
-                        top = topPadding + 8.dp, bottom = 16.dp
+                        top = topPadding + 8.dp, bottom = navBottom + 24.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(state.posts, key = { _, post -> post.tid }) { index, post ->
@@ -157,7 +159,8 @@ fun ZoneDetailScreen(
             onClick          = onNewPostClick,
             modifier         = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 20.dp)
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 16.dp)
         ) {
             Icon(Icons.Filled.Edit, contentDescription = "发帖",
                 tint = MiuixTheme.colorScheme.onPrimary)
@@ -207,7 +210,7 @@ private fun ZonePostCard(post: Post, onClick: () -> Unit) {
 
 @Composable
 private fun TagChip(label: String) {
-    Box(Modifier.background(BgGray, RoundedCornerShape(4.dp))) {
+    Box(Modifier.background(BgGray, RoundedCornerShape(999.dp))) {
         Text(label, fontSize = 10.sp, color = TextTertiary,
             modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
     }

@@ -113,7 +113,7 @@ fun SettingsScreen(
 
             // ── 登录状态 ────────────────────────────────────────────
             Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("当前状态", fontSize = 14.sp, color = TextSecondary)
                     Spacer(Modifier.weight(1f))
                     Text(vm.statusText, fontSize = 14.sp, color = HupuRed, fontWeight = FontWeight.Medium)
@@ -282,7 +282,6 @@ fun SettingsScreen(
                 Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
 
-                    Spacer(Modifier.height(14.dp))
                     Text("主题", fontSize = 14.sp, color = TextSecondary)
                     Spacer(Modifier.height(8.dp))
                     OptionRow(
@@ -456,6 +455,16 @@ fun SettingsScreen(
                 }
             }
 
+            // ── 页脚（规范 §8：简介 + 版权行）──────────────────────
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("虎扑第三方客户端", fontSize = 12.sp, color = TextTertiary)
+                Spacer(Modifier.height(4.dp))
+                Text("Copyright © 2026 Yuxiximyxx", fontSize = 12.sp, color = TextTertiary)
+            }
+
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -485,11 +494,11 @@ private fun OptionRow(
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (sel) CardBg else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .padding(vertical = 8.dp)
+                    .padding(vertical = 10.dp)
             ) {
                 Text(
                     label,
-                    fontSize   = 13.sp,
+                    fontSize   = 14.sp,
                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                     color      = if (sel) AccentColor else TextSecondary
                 )
@@ -508,6 +517,7 @@ private fun TagSelectChip(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .defaultMinSize(minHeight = 40.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(
                 if (selected) MiuixTheme.colorScheme.tertiaryContainer else BgGray

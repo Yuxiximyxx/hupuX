@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
-import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.TopBarGlassButton
 import com.hupux.ui.theme.*
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -87,14 +87,14 @@ fun NewPostScreen(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GlassIconButton(
+            TopBarGlassButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "返回",
                 onClick = onBack
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("发帖", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                Text("发帖", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                 if (zoneName.isNotEmpty())
                     Text(zoneName, fontSize = 11.sp, color = TextSecondary)
             }
@@ -428,7 +428,7 @@ private fun TypePill(label: String, selected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) AccentColor else BgGray)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 11.dp)
     ) {
         Text(
             label, fontSize = 13.sp,

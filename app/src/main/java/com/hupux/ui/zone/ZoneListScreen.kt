@@ -27,7 +27,7 @@ import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.local.FollowedZoneEntity
 import com.hupux.data.model.Zone
-import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.TopBarGlassButton
 import com.hupux.ui.components.HupuTopBar
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
@@ -64,7 +64,7 @@ fun ZoneListScreen(
                 modifier = barModifier,
                 hazed = true,
                 actions = {
-                    GlassIconButton(
+                    TopBarGlassButton(
                         icon = Icons.Outlined.Search,
                         contentDescription = "搜索",
                         onClick = onSearchClick
@@ -280,9 +280,9 @@ private fun FollowedChip(onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .height(30.dp)
+            .height(40.dp)
             .defaultMinSize(minWidth = 64.dp)
-            .background(AppBg, RoundedCornerShape(15.dp))
+            .background(AppBg, RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp)
     ) {

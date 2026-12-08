@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.hupux.data.model.Post
-import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.TopBarGlassButton
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
@@ -39,6 +39,8 @@ fun TopicDetailScreen(
     val state by vm.state.collectAsState()
 
     val onHeader = TextPrimary   // 顶栏不再取话题主色，文字统一用主文字色
+    // 页底留白（无悬浮底栏）= 导航 inset + 24dp（规范 §2）
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     HazeTopBarScaffold(
         modifier = Modifier.background(AppBg),
@@ -50,7 +52,7 @@ fun TopicDetailScreen(
                     Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GlassIconButton(
+                    TopBarGlassButton(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "返回",
                         onClick = onBack
@@ -107,7 +109,7 @@ fun TopicDetailScreen(
                 else -> LazyColumn(Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp, end = 16.dp,
-                        top = topPadding + 8.dp, bottom = 16.dp
+                        top = topPadding + 8.dp, bottom = navBottom + 24.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(state.posts, key = { _, post -> post.tid }) { index, post ->
@@ -154,7 +156,7 @@ private fun TopicPostCard(post: Post, onClick: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (post.isVideo) {
-                        Box(Modifier.background(BgGray, RoundedCornerShape(4.dp))) {
+                        Box(Modifier.background(BgGray, RoundedCornerShape(999.dp))) {
                             Text("视频", fontSize = 10.sp, color = TextTertiary,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                         }

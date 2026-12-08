@@ -17,7 +17,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +32,7 @@ import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.model.HotItem
 import com.hupux.data.model.Post
-import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.TopBarGlassButton
 import com.hupux.ui.theme.*
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Button
@@ -47,7 +46,6 @@ import top.yukonga.miuix.kmp.basic.Text
 fun HomeScreen(
     onPostClick: (String) -> Unit,
     onTopicClick: (Long, String) -> Unit = { _, _ -> },
-    onSettingsClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
     scrollToTopTrigger: Int = 0,
     vm: HomeViewModel = koinViewModel()
@@ -73,7 +71,9 @@ fun HomeScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(AppBg)) {
+    HazeScope {
+    Box(Modifier.fillMaxSize().background(AppBg)) {
+    Column(Modifier.fillMaxSize()) {
 
         // ── Header：大标题直接落在页面底色上，右侧玻璃圆钮 ───────
         AnimatedVisibility(
@@ -95,19 +95,14 @@ fun HomeScreen(
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("虎扑X", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                        Text("虎扑X", fontSize = 24.sp, fontWeight = FontWeight.Bold,
                             color = TextPrimary)
                         Spacer(Modifier.weight(1f))
-                        GlassIconButton(
+                        // 设置入口已移至「我的」页（v1.8.25），首页只留搜索
+                        TopBarGlassButton(
                             icon = Icons.Outlined.Search,
                             contentDescription = "搜索",
                             onClick = onSearchClick
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        GlassIconButton(
-                            icon = Icons.Outlined.Settings,
-                            contentDescription = "设置",
-                            onClick = onSettingsClick
                         )
                     }
 
@@ -127,7 +122,7 @@ fun HomeScreen(
         }
 
         // ── Feed ─────────────────────────────────────────────────
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().hazeSource()) {
             when {
                 state.isLoading -> CircularProgressIndicator(
                     Modifier.align(Alignment.Center))
@@ -163,6 +158,13 @@ fun HomeScreen(
             }
         }
     }
+    // Header 折叠后列表滚到状态栏之下：补全局渐进模糊带
+    // （规范 §6.6，带高 = 状态栏 + 标题区，与各子页同一实现）
+    if (!headerVisible) {
+        Box(Modifier.fillMaxWidth().height(hupuTopBarHeight).hazeBar())
+    }
+    }
+    }
 }
 
 // ─── Banner ───────────────────────────────────────────────────────────────────
@@ -196,7 +198,7 @@ private fun NewsBanner(posts: List<Post>, onPostClick: (String) -> Unit) {
                         1f to Color.Black.copy(0.7f))))
                 Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
                     if (post.label.isNotEmpty()) {
-                        Box(Modifier.background(HupuRed, RoundedCornerShape(4.dp))) {
+                        Box(Modifier.background(HupuRed, RoundedCornerShape(999.dp))) {
                             Text(post.label, fontSize = 10.sp, color = Color.White,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
@@ -230,7 +232,8 @@ private fun PlasticTabRow(selectedIndex: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("推荐", "热榜")
     // 下划线式 Tab：不再用大面积色块胶囊，选中态靠强调色文字 + 3dp 指示条
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        // 首个标签文字落在 16dp 内容边距线上（4 + 标签内边距 12）
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.Start
     ) {
         labels.forEachIndexed { i, label ->

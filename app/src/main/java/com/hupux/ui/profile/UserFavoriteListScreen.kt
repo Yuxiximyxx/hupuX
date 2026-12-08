@@ -18,8 +18,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.hupux.data.model.UserThread
 import com.hupux.ui.components.HupuTopBar
+import com.hupux.ui.components.LocalTopBarBackdrop
 import com.hupux.ui.theme.*
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -50,14 +53,18 @@ fun UserFavoriteListScreen(
     LaunchedEffect(shouldLoadMore) { if (shouldLoadMore) vm.load() }
 
     HazeScope {
+    val topBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(AppBg)) {
-        HupuTopBar(
-            title = "我的收藏", onBack = onBack, hazed = true,
-            modifier = Modifier.zIndex(1f)
-        )
+        CompositionLocalProvider(LocalTopBarBackdrop provides topBackdrop) {
+            HupuTopBar(
+                title = "我的收藏", onBack = onBack, hazed = true,
+                modifier = Modifier.zIndex(1f)
+            )
+        }
         // 内容滚到顶栏下面。hazeSource 挂在这一层（顶栏的兄弟）而不是外层 Box：
-        // Haze 不允许 haze 与 hazeChild 互为祖先后代，挂外层会直接崩。
-        Box(Modifier.fillMaxSize().hazeSource()) {
+        // Haze 不允许 haze 与 hazeChild 互为祖先后代，挂外层会直接崩；同一层
+        // 同时录进 Kyant LayerBackdrop 供顶栏圆钮采样（钮在录制层之外，§6.2）
+        Box(Modifier.fillMaxSize().hazeSource().layerBackdrop(topBackdrop)) {
 
         when {
             state.isLoading && state.items.isEmpty() ->

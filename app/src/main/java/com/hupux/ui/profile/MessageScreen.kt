@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.hupux.data.model.MessageItem
-import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.TopBarGlassButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.hupux.ui.theme.*
@@ -51,22 +51,22 @@ fun MessageScreen(
     HazeTopBarScaffold(
         modifier = Modifier.background(AppBg),
         topBar = { barModifier ->
-        Column(barModifier.statusBarsPadding()) {
+        Column(barModifier.hazeBar().statusBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlassIconButton(
+                TopBarGlassButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "返回",
                     onClick = onBack
                 )
                 Spacer(Modifier.width(12.dp))
-                Text("消息", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                Text("消息", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             }
             // Tab row：下划线式，与首页保持一致；选中态走主题强调色
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.Start
             ) {
                 TABS.forEach { (key, label) ->
@@ -97,7 +97,6 @@ fun MessageScreen(
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = DividerColor)
         }
         }
     ) { topPadding ->

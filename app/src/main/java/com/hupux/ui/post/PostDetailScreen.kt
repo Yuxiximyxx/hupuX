@@ -76,7 +76,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Warning
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.IconButton
-import com.hupux.ui.components.GlassIconButton
+import com.hupux.ui.components.TopBarGlassButton
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -137,14 +137,17 @@ fun PostDetailScreen(
         // 正文是 WebView，战报帖里几十张动图在持续重绘，套进 haze 源会一直闪
         hazed = false,
         topBar = { barModifier ->
-        // ── Top bar（返回/分享换玻璃圆钮，去 divider；hazed=false 保持：
-        // 正文 WebView 不进采样，见 HazeTopBarScaffold 调用处注释）──
-        Box(barModifier.statusBarsPadding()) {
+        // ── Top bar（返回/分享为玻璃圆钮；hazed=false 保持：正文 WebView
+        // 不进采样。渐进带走非采样路线——NonSampledProgressiveBand 按
+        // §6.6 几何（带高=状态栏+标题区、带内衰减走完、带外为零）用表面
+        // 色 alpha 衰减做同族观感，钮走非采样磨砂路径）──
+        Box(barModifier) {
+            NonSampledProgressiveBand(Modifier.matchParentSize())
             Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlassIconButton(
+                TopBarGlassButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "返回",
                     onClick = onBack
@@ -155,7 +158,7 @@ fun PostDetailScreen(
                     modifier = Modifier.weight(1f))
                 if (s != null) {
                     val context = LocalContext.current
-                    GlassIconButton(
+                    TopBarGlassButton(
                         icon = Icons.Default.Share,
                         contentDescription = "分享",
                         onClick = {
@@ -231,9 +234,11 @@ private fun PostContent(
     /** 顶栏浮在内容之上，顶部留白按量到的栏高补 */
     contentTopPadding: Dp = 0.dp
 ) {
+    // 页底留白（无悬浮底栏）= 导航 inset + 24dp（规范 §2）
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = contentTopPadding + 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = contentTopPadding + 8.dp, bottom = navBottom + 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { PostBodyCard(
@@ -329,19 +334,40 @@ private fun PostContent(
 
 @Composable
 private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    // 保留自绘文字钮，选中色改 MIUIX 主色 AccentColor
+    // 自绘文字钮：选中色走 MIUIX 主色；触控高 40dp（规范 §7.3 行内小钮下限）
     Box(
         Modifier
+            .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             color = if (selected) AccentColor else TextTertiary
         )
+    }
+}
+
+/** 评论行内小钮：触控高 40dp（§7.3），视觉胶囊用表面令牌 BgGray，不再手调渐变色。 */
+@Composable
+private fun MetaPill(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(40.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .background(BgGray, RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+        }
     }
 }
 
@@ -361,7 +387,7 @@ private fun PostBodyCard(
             if (post.topicName.isNotEmpty()) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(HupuRed.copy(0.08f))
                 ) {
                     Text(post.topicName, fontSize = 11.sp, color = HupuRed,
@@ -492,9 +518,10 @@ fun CommentCard(
                         val likeCount = comment.lights + if (isLiked) 1 else 0
                         val likeColor = if (isLiked) HupuRed else TextTertiary
                         val likeMod = if (onLike != null)
-                            Modifier.clickable(onClick = onLike).padding(4.dp)
+                            Modifier.clickable(onClick = onLike)
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
                         else
-                            Modifier.padding(4.dp)
+                            Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
                         Text("👍 $likeCount", fontSize = 12.sp, color = likeColor,
                             modifier = likeMod)
                     }
@@ -521,49 +548,13 @@ fun CommentCard(
                             Text("  ·  ${comment.location}", fontSize = 11.sp, color = TextTertiary)
                         Spacer(Modifier.weight(1f))
                         if (onReplyToComment != null) {
-                            val dark = isSystemInDarkTheme()
-                            val pillBg = if (dark)
-                                Brush.verticalGradient(listOf(Color(0xFF2A2D3A), Color(0xFF1D2028)))
-                            else
-                                Brush.verticalGradient(listOf(Color.White, Color(0xFFE0E0E0)))
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .shadow(2.dp, RoundedCornerShape(14.dp),
-                                        ambientColor = Color.Black.copy(.12f),
-                                        spotColor    = Color.Black.copy(.12f))
-                                    .background(pillBg, RoundedCornerShape(14.dp))
-                                    .clickable { onReplyToComment() }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text("回复", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                    color = TextSecondary)
-                            }
+                            MetaPill("回复") { onReplyToComment() }
                             Spacer(Modifier.width(6.dp))
                         }
                         if (comment.replyCount > 0) {
-                            val dark = isSystemInDarkTheme()
-                            val pillBg = if (dark)
-                                Brush.verticalGradient(listOf(Color(0xFF2A2D3A), Color(0xFF1D2028)))
-                            else
-                                Brush.verticalGradient(listOf(Color.White, Color(0xFFE0E0E0)))
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .shadow(2.dp, RoundedCornerShape(14.dp),
-                                        ambientColor = Color.Black.copy(.12f),
-                                        spotColor    = Color.Black.copy(.12f))
-                                    .background(pillBg, RoundedCornerShape(14.dp))
-                                    .clickable { onToggleReplies?.invoke() }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    if (isExpanded) "收起" else "${comment.replyCount} 条回复",
-                                    fontSize   = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color      = TextSecondary
-                                )
-                            }
+                            MetaPill(
+                                if (isExpanded) "收起" else "${comment.replyCount} 条回复"
+                            ) { onToggleReplies?.invoke() }
                         }
                     }
                 }
@@ -664,10 +655,10 @@ private fun NestedReplyItem(
                         Text("👍 $likeCount", fontSize = 11.sp,
                             color = if (isLiked) HupuRed else TextTertiary,
                             modifier = Modifier.clickable { scope.onToggleLike(comment) }
-                                .padding(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 8.dp))
                     } else {
                         Text("👍 $likeCount", fontSize = 11.sp, color = TextTertiary,
-                            modifier = Modifier.padding(4.dp))
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp))
                     }
                 }
                 // 回复对象：@用户名
@@ -685,7 +676,7 @@ private fun NestedReplyItem(
                     Text("回复", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                         color = TextSecondary,
                         modifier = Modifier.clickable { scope.onReplyToComment(comment) }
-                            .padding(horizontal = 6.dp, vertical = 2.dp))
+                            .padding(horizontal = 8.dp, vertical = 8.dp))
                     if (comment.replyCount > 0) {
                         Spacer(Modifier.width(4.dp))
                         Text(
@@ -693,7 +684,7 @@ private fun NestedReplyItem(
                             fontSize = 11.sp, fontWeight = FontWeight.Bold,
                             color = HupuRed,
                             modifier = Modifier.clickable { scope.onToggleReplies(comment.pid) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .padding(horizontal = 8.dp, vertical = 8.dp)
                         )
                     }
                 }

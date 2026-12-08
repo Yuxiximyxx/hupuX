@@ -1,5 +1,6 @@
 package com.hupux.ui.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -14,10 +15,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.hupux.ui.components.LocalTopBarBackdrop
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -93,6 +98,28 @@ fun Modifier.hazeBottomBar(): Modifier {
 }
 
 /**
+ * 非采样渐进带（规范 §6.6 几何 + §6.2 采样不可达口径）：给正文是
+ * WebView、内容层不能进任何采样链的页面用——带高由调用方按「状态栏
+ * + 标题区」给足，表面色 alpha 在带内自上而下衰减到零、带外为零，
+ * 与采样页的 [hazeBar] 同族观感（顶重下透）。注意它只有 tint 衰减、
+ * 没有真模糊：带下文字滚过时仍是锐利的，这是非采样路线的已知差异。
+ */
+@Composable
+fun NonSampledProgressiveBand(modifier: Modifier = Modifier) {
+    val surface = MiuixTheme.colorScheme.surface
+    Box(
+        modifier.background(
+            Brush.verticalGradient(
+                0f to surface.copy(alpha = 0.88f),
+                0.45f to surface.copy(alpha = 0.60f),
+                0.75f to surface.copy(alpha = 0.30f),
+                1f to surface.copy(alpha = 0f),
+            )
+        )
+    )
+}
+
+/**
  * 在页面内部新开一层毛玻璃作用域：顶栏与内容在这层里是兄弟，
  * 避免 Haze「source 与 effect 不能互为祖先后代」的限制。
  */
@@ -122,18 +149,30 @@ fun HazeTopBarScaffold(
     HazeScope {
         var topBarHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
+        // 顶栏圆钮的采样源：内容层同时录进 Kyant LayerBackdrop，
+        // 顶栏（兄弟层、在录制层之外）经 LocalTopBarBackdrop 取用，
+        // 采样不含任何玻璃层本身（§6.2）。hazed=false 的页面
+        // （WebView 正文）不录制，钮自动走非采样磨砂路径。
+        val topBackdrop = rememberLayerBackdrop()
         Box(modifier.fillMaxSize()) {
             // 内容先声明 → 先绘制；顶栏后声明 → 覆在上面，且两者是兄弟
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (hazed) Modifier.hazeSource() else Modifier)
+                    .then(
+                        if (hazed) Modifier.hazeSource().layerBackdrop(topBackdrop)
+                        else Modifier
+                    )
             ) { content(topBarHeight) }
-            topBar(
-                Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { topBarHeight = with(density) { it.height.toDp() } }
-            )
+            CompositionLocalProvider(
+                LocalTopBarBackdrop provides if (hazed) topBackdrop else null
+            ) {
+                topBar(
+                    Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { topBarHeight = with(density) { it.height.toDp() } }
+                )
+            }
         }
     }
 }

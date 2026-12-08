@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ fun ProfileScreen(
     onZoneClick: (topicId: Int, topicName: String) -> Unit = { _, _ -> },
     onMessagesClick: () -> Unit = {},
     onFavoritesClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     vm: ProfileViewModel = koinViewModel()
 ) {
     val state by vm.state.collectAsState()
@@ -69,7 +71,7 @@ fun ProfileScreen(
                     PrimaryCapsuleButton("重试", onClick = vm::loadProfile)
                 }
             }
-            is ProfileViewModel.State.Success     -> ProfileContent(s.profile, s.followedZones, s.favoriteCountStr, s.unreadMessageCount, onPostsClick, onThreadsClick, onRecommendClick, onZoneClick, onMessagesClick, onFavoritesClick, topPadding)
+            is ProfileViewModel.State.Success     -> ProfileContent(s.profile, s.followedZones, s.favoriteCountStr, s.unreadMessageCount, onPostsClick, onThreadsClick, onRecommendClick, onZoneClick, onMessagesClick, onFavoritesClick, onSettingsClick, topPadding)
         }
     }
 }
@@ -118,6 +120,7 @@ private fun ProfileContent(
     onZoneClick: (Int, String) -> Unit,
     onMessagesClick: () -> Unit,
     onFavoritesClick: () -> Unit,
+    onSettingsClick: () -> Unit = {},
     /** 顶栏浮在内容之上，顶部留白按调用方量到的栏高补 */
     contentTopPadding: Dp = 0.dp
 ) {
@@ -239,6 +242,17 @@ private fun ProfileContent(
                     icon  = Icons.Outlined.Notifications,
                     label = "消息",
                     badge = unreadMessageCount
+                )
+            }
+
+            // 设置入口（v1.8.25 起从首页顶栏移来，与消息行同一样式）
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onSettingsClick
+            ) {
+                ProfileMenuRow(
+                    icon  = Icons.Outlined.Settings,
+                    label = "设置"
                 )
             }
 

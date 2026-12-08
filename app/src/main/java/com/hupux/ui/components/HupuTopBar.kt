@@ -33,7 +33,7 @@ import top.yukonga.miuix.kmp.basic.Text
  * @param hazed 只有「内容已改成滚到顶栏下面、并在同一个 HazeScope 里
  * 挂了 hazeSource」的页面才能传 true；否则顶栏全透明。没改造的页面
  * 保持默认 false，走不透明底色。
- * @param actions 右侧操作区（建议用 [GlassIconButton]，钮间距 8dp）
+ * @param actions 右侧操作区（建议用 [TopBarGlassButton]，钮间距 8dp）
  */
 @Composable
 fun HupuTopBar(
@@ -57,7 +57,7 @@ fun HupuTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onBack != null) {
-                GlassIconButton(
+                TopBarGlassButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "返回",
                     onClick = onBack
@@ -67,7 +67,7 @@ fun HupuTopBar(
             Text(
                 title,
                 fontSize   = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color      = TextPrimary,
                 maxLines   = 1,
                 overflow   = TextOverflow.Ellipsis,

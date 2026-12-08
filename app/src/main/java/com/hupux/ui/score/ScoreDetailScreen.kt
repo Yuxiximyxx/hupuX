@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.hupux.data.model.EsportMatchScore
 import com.hupux.data.model.EsportPlayerScore
 import com.hupux.data.model.EsportTeamScore
@@ -34,6 +36,7 @@ import com.hupux.data.model.GameScoreBoard
 import com.hupux.data.model.PlayerScorePair
 import com.hupux.data.model.ScoredItem
 import com.hupux.ui.components.HupuTopBar
+import com.hupux.ui.components.LocalTopBarBackdrop
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
@@ -65,17 +68,21 @@ fun ScoreDetailScreen(
     LaunchedEffect(bizType, bizNo) { vm.load(bizType, bizNo) }
 
     HazeScope {
+    val topBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(AppBg)) {
-        HupuTopBar(
-            title = state.esport?.title
-                ?: state.board?.title?.ifEmpty { "评分" }
-                ?: "评分",
-            onBack = onBack, hazed = true,
-            modifier = Modifier.zIndex(1f)
-        )
+        CompositionLocalProvider(LocalTopBarBackdrop provides topBackdrop) {
+            HupuTopBar(
+                title = state.esport?.title
+                    ?: state.board?.title?.ifEmpty { "评分" }
+                    ?: "评分",
+                onBack = onBack, hazed = true,
+                modifier = Modifier.zIndex(1f)
+            )
+        }
         // hazeSource 挂在内容这层（顶栏的兄弟）：Haze 不允许 haze 与 hazeChild
-        // 互为祖先后代，挂到外层 Box 上会直接崩
-        Box(Modifier.fillMaxSize().hazeSource()) {
+        // 互为祖先后代，挂到外层 Box 上会直接崩；同一层同时录进 Kyant
+        // LayerBackdrop 供顶栏圆钮采样（钮在录制层之外，§6.2）
+        Box(Modifier.fillMaxSize().hazeSource().layerBackdrop(topBackdrop)) {
             when {
                 state.isLoading -> CircularProgressIndicator(
                     Modifier.align(Alignment.Center))
@@ -100,9 +107,10 @@ fun ScoreDetailScreen(
 
                 else -> {
                     val board = state.board!!
+                    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = 16.dp),
+                        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = navBottom + 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (board.raterText.isNotEmpty()) {
@@ -149,9 +157,11 @@ private fun EsportScoreContent(
     // 显示哪一方的队员：0=主队 1=客队；切单局时重置回主队
     var selectedTeam by remember(game) { mutableIntStateOf(0) }
 
+    // 页底留白（无悬浮底栏）= 导航 inset + 24dp（规范 §2）
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 12.dp + hupuTopBarHeight, bottom = navBottom + 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 比赛头：主队 比分 客队
@@ -214,7 +224,7 @@ private fun EsportScoreContent(
 private fun MatchHeaderCard(detail: EsportMatchScore) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 18.dp)
+        insideMargin = PaddingValues(16.dp)
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -325,7 +335,7 @@ private fun ScoreBadge(score: Double, color: Color) {
     }
 }
 
-/** 单局切换：独立按钮 + 间距（规范 §7.2），选中态走主题强调色，不贴块。 */
+/** 单局切换：预设排独立按钮形态（规范 §7.2/§7.3）——高 48dp、等宽、间距 10dp，选中态走主题强调色。 */
 @Composable
 private fun GameTabRow(
     games: List<GameScoreBoard>,
@@ -334,12 +344,14 @@ private fun GameTabRow(
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         games.forEachIndexed { i, g ->
             val isSel = i == selected
             Button(
                 onClick = { onSelect(i) },
+                modifier = Modifier.weight(1f).height(48.dp),
+                cornerRadius = 24.dp,
                 colors = if (isSel) ButtonDefaults.buttonColorsPrimary()
                          else ButtonDefaults.buttonColors(
                              color = MiuixTheme.colorScheme.secondaryContainer,
@@ -348,7 +360,7 @@ private fun GameTabRow(
             ) {
                 Text(
                     g.gameName,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                     color = if (isSel) MiuixTheme.colorScheme.onPrimary else TextTertiary
                 )
@@ -427,9 +439,10 @@ private fun PlayerScoreCard(
     player: EsportPlayerScore,
     onClick: () -> Unit
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkTheme
     // 全场最高分行高亮：分数达到 9.0 起用热度色（与 scoreColor 同一判据）
     val isTopScore = player.score >= 9.0
+    val scoreTint = if (isTopScore) HotColor else ScoreBlue
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         onClick = onClick,
@@ -455,20 +468,26 @@ private fun PlayerScoreCard(
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(5) {
-                        Icon(
-                            Icons.Outlined.Star, contentDescription = null,
-                            tint = TextTertiary, modifier = Modifier.size(13.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
                 Text(
                     formatScore(player.score),
                     fontSize = 24.sp, fontWeight = FontWeight.Black,
-                    color = if (isTopScore) HotColor else ScoreBlue
+                    color = scoreTint
                 )
+                Spacer(Modifier.height(4.dp))
+                // 细评分条（与 ScoredItemRow 同款）：分数占 10 分制比例，颜色与大数字一致
+                Box(
+                    Modifier.width(56.dp).height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(BgGray)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction = (player.score / 10.0).toFloat().coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(scoreTint)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "${player.scoreCount} JR's评分",
                     fontSize = 11.sp, color = TextTertiary

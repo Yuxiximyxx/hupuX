@@ -21,9 +21,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.hupux.data.model.ScoreComment
 import com.hupux.data.model.ScoreItemDetail
 import com.hupux.ui.components.HupuTopBar
+import com.hupux.ui.components.LocalTopBarBackdrop
 import com.hupux.ui.home.PillButton
 import com.hupux.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
@@ -66,6 +69,8 @@ fun ScoreItemScreen(
     }
 
     HazeScope {
+    val topBackdrop = rememberLayerBackdrop()
+    CompositionLocalProvider(LocalTopBarBackdrop provides topBackdrop) {
     Scaffold(
         containerColor = AppBg,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -86,7 +91,7 @@ fun ScoreItemScreen(
         }
     ) { padding ->
         // 刻意不吃 padding：留白改由列表的 contentPadding 补回来
-        Box(Modifier.fillMaxSize().hazeSource()) {
+        Box(Modifier.fillMaxSize().hazeSource().layerBackdrop(topBackdrop)) {
             when {
                 state.isLoading -> CircularProgressIndicator(
                     Modifier.align(Alignment.Center))
@@ -161,6 +166,7 @@ fun ScoreItemScreen(
         onPick    = { stars -> vm.submitScore(stars); showRating = false },
         onCancelScore = { vm.cancelScore(); showRating = false }
     )
+    }
     }
 }
 
@@ -402,7 +408,7 @@ private fun CommentRow(comment: ScoreComment, onReply: () -> Unit, onLight: () -
                 color = if (comment.hasLight) HupuRed else TextTertiary,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onLight)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .padding(horizontal = 8.dp, vertical = 10.dp)
             )
         }
     }
@@ -429,12 +435,13 @@ private fun CommentInputBar(
                 Text("回复 $replyingTo", fontSize = 12.sp, color = TextSecondary,
                     modifier = Modifier.weight(1f))
                 Text("取消", fontSize = 12.sp, color = AccentColor,
-                    modifier = Modifier.clickable(onClick = onCancelReply))
+                    modifier = Modifier.clickable(onClick = onCancelReply)
+                        .padding(horizontal = 8.dp, vertical = 10.dp))
             }
         }
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextField(

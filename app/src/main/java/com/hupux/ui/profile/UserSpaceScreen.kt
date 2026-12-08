@@ -14,7 +14,10 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.hupux.ui.components.HupuTopBar
+import com.hupux.ui.components.LocalTopBarBackdrop
 import com.hupux.ui.theme.*
 import top.yukonga.miuix.kmp.basic.Text
 
@@ -34,10 +37,12 @@ fun UserSpaceScreen(
     var tab by remember { mutableStateOf(0) }   // 0=发帖 1=回帖
 
     HazeScope {
+    val topBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(AppBg)) {
         // 这里保留 Column：下面的列表用了 weight(1f)，换成 Box 会失去权重语义。
         // 顶栏改为浮在上面，所以第一个 Spacer 要把顶栏的高度让出来。
-        Column(Modifier.fillMaxSize().hazeSource()) {
+        // 内容层同时录进 Kyant LayerBackdrop 供顶栏圆钮采样（§6.2）。
+        Column(Modifier.fillMaxSize().hazeSource().layerBackdrop(topBackdrop)) {
         Spacer(Modifier.height(hupuTopBarHeight + 10.dp))
         UserSpacePills(tab) { tab = it }
         Spacer(Modifier.height(6.dp))
@@ -47,10 +52,12 @@ fun UserSpaceScreen(
             else -> UserReplyListBody(replyVm, onPostClick, Modifier.weight(1f))
         }
         }
-        HupuTopBar(
-            title = "用户主页", onBack = onBack, hazed = true,
-            modifier = Modifier.zIndex(1f)
-        )
+        CompositionLocalProvider(LocalTopBarBackdrop provides topBackdrop) {
+            HupuTopBar(
+                title = "用户主页", onBack = onBack, hazed = true,
+                modifier = Modifier.zIndex(1f)
+            )
+        }
     }
     }
 }
@@ -69,8 +76,8 @@ private fun UserSpacePills(selectedIndex: Int, onSelect: (Int) -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(if (sel) AccentColor else BgGray)
                     .clickable { onSelect(i) }
             ) {

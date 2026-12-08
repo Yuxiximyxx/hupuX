@@ -78,19 +78,19 @@ fun ScoreScreen(
         modifier = Modifier.background(AppBg),
         topBar = { barModifier ->
         // ── 顶栏 + 分区 Tab ───────────────────────────────────────
-        Column(barModifier.statusBarsPadding()) {
+        Column(barModifier.hazeBar().statusBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("评分", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                Text("评分", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             }
             // 分区 Tab 行可横向滚动；显示哪些分区由设置里的赛事选择决定
             Row(
                 Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.Start
             ) {
                 visibleTags.forEach { tag ->
