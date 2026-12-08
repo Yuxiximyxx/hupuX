@@ -1,6 +1,7 @@
 package com.hupux.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,8 +24,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.changedToUpOrCanceled
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -103,9 +102,10 @@ fun TopBarGlassButton(
                     val dy = change.position.y - down.position.y
                     if (dx * dx + dy * dy > slop * slop) dragged = true
                     scope.launch { drag.snapTo(Offset(dx, dy)) }
-                    if (change.changedToUpOrCanceled()) {
+                    // 抬起/取消判定（CMP 通用层写法，不用 changedToUp* 扩展）
+                    if (!change.pressed && change.previousPressed) {
                         released = true
-                        if (!change.changedToUp()) canceled = true
+                        if (change.isCanceled) canceled = true
                     }
                 }
                 scope.launch {
